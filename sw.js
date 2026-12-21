@@ -1,4 +1,4 @@
-const CACHE_NAME = 'umoora-tracker-v53';
+const CACHE_NAME = 'umoora-tracker-v54';
 const ASSETS = [
   '/umoora_nobrokeway/',
   '/umoora_nobrokeway/index.html',
