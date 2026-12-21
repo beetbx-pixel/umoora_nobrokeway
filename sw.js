@@ -1,26 +1,36 @@
-const CACHE_NAME = 'umoora-tracker-v54';
-const ASSETS = [
-  '/umoora_nobrokeway/',
-  '/umoora_nobrokeway/index.html',
-  '/umoora_nobrokeway/manifest.json'
-];
+const PREFIX = 'umoora-tracker-';
+const CACHE_NAME = PREFIX + 'v54';
+const BASE = '/umoora_nobrokeway/';
+const ASSETS = [BASE, BASE + 'index.html', BASE + 'manifest.json'];
 
 self.addEventListener('install', (e) => {
-  self.skipWaiting(); // Заставляет новый SW активироваться сразу
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE_NAME).then((c) =>
+    c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))));
 });
 
+// Удаляем старые кэши трекера
 self.addEventListener('activate', (e) => {
-  e.waitUntil(clients.claim()); // Захватывает контроль над страницей
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 
+// Сначала сеть, кэш только если сети нет
 self.addEventListener('fetch', (e) => {
-  e.respondWith(
-    caches.match(e.request).then((res) => res || fetch(e.request))
-  );
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+  e.respondWith(fetch(e.request, { cache: 'no-cache' })
+    .then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        e.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)));
+      }
+      return res;
+    })
+    .catch(() => caches.match(e.request)));
 });
+
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
@@ -35,14 +45,8 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// Этот код сработает, когда придет пуш, а приложение закрыто
+// Уведомления с полем notification Firebase показывает сам
 messaging.onBackgroundMessage((payload) => {
-  console.log('[sw.js] Получено фоновое сообщение:', payload);
-  const notificationTitle = payload.notification.title;
-  const notificationOptions = {
-    body: payload.notification.body,
-    icon: '/umoora_nobrokeway/icon.png' // Позже добавим иконку
-  };
-
-  self.registration.showNotification(notificationTitle, notificationOptions);
+  if (payload.notification || !payload.data) return;
+  return self.registration.showNotification(payload.data.title || 'Трекер', { body: payload.data.body || '' });
 });
