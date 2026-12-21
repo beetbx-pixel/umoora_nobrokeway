@@ -222,22 +222,8 @@ const LS_KEY = 'debt_standup_tracker_v5';
 
 const DEFAULT_STATE = {
   version: 6,
-    debts: [
-    { id:'lawyers', name:'Юристы (через друга)', initial:47000, current:47000, rate:0, minPayment:0, dueDay:null, statementDay:null, priority:1, color:'#dc2626', note:'Не затягивать — отношения' },
-    { id:'loan',    name:'Кредит 40% (Моор)', initial:50124, current:50124, rate:40, minPayment:2010, dueDay:16, statementDay:null, priority:2, color:'#b91c1c', note:'Дог. 0108915634 · 60 мес · платёж 16-го · переплата ~68к' },
-    { id:'cc400',   name:'Кредитка 400к (Харина)', initial:415849, current:415865, rate:0.72, minPayment:23089, dueDay:26, statementDay:2, priority:3, color:'#2563eb', note:'Грейс сорван · 8,22 ₽/день · остановить = 415 848,58 ₽',
-      dailyRate:0.000019767, baseAmount:415848.58, baseDate:'2026-10-16',
-      churn:{ enabled:true, coveredAmount:0, rounds:[], cycleStart:null, avgRound:50000 } },
-    { id:'cc255',   name:'Кредитка 255к (Моор)', initial:255000, current:225299, rate:0, minPayment:600, dueDay:11, statementDay:16, priority:4, color:'#f59e0b', note:'Дог. 0433430471 · грейс 55 дн. · при срыве 47%',
-      churn:{ enabled:true, coveredAmount:0, rounds:[], cycleStart:null, avgRound:50000 } },
-    { id:'father',  name:'Отец', initial:50000, current:50000, rate:0, minPayment:0, dueDay:null, statementDay:null, priority:5, color:'#6366f1', note:'Как получится' },
-    { id:'alfa',    name:'Альфа 20к (Моор)', initial:19480, current:19480, rate:58.99, minPayment:600, dueDay:13, statementDay:null, priority:6, color:'#ef4444', note:'58,99% · грейс до 03.12.2026 · страховка отключена' },
-    { id:'debit_sister', name:'Дебетовая (сестра)', initial:0, current:0, rate:0, minPayment:0, dueDay:null, statementDay:null, priority:7, color:'#10b981', note:'Для переводов/кругов', isDebit:true }
-  ],
-  oneTime: [
-    { id:'deposit',  name:'Залог за квартиру (1/2)', amount:35000 },
-    { id:'deposit2', name:'Залог за квартиру (2/2)', amount:35000 }
-  ],
+  debts: [],
+  oneTime: [],
   payments: [],
   reserve: { balance: 0, log: [] },
   shifts: [],
@@ -247,16 +233,15 @@ const DEFAULT_STATE = {
   screens: [],
   standup: { openMics: {}, materialMinutes: 0 },
   budget: {
-    monthlyIncome: 88000,
+    monthlyIncome: 0,
     expenses: [
-      { id:'rent',      name:'Аренда (доля 50/50)', amount:22000 },
-      { id:'food',      name:'Еда',                 amount:12000 },
-      { id:'transport', name:'Транспорт',           amount:3000  },
-      { id:'phone',     name:'Связь/подписки',      amount:2000  },
-      { id:'home',      name:'Быт/прочее',          amount:3000  },
-      { id:'standup',   name:'Стендап (дорога 130₽)', amount:2000 },
-      { id:'pro',       name:'Т-Банк Pro (400к)',   amount:299   },
-      { id:'cushion',   name:'Подушка',             amount:5000  }
+      { id:'rent',      name:'Аренда',          amount:0 },
+      { id:'food',      name:'Еда',             amount:0 },
+      { id:'transport', name:'Транспорт',       amount:0 },
+      { id:'phone',     name:'Связь/подписки',  amount:0 },
+      { id:'home',      name:'Быт/прочее',      amount:0 },
+      { id:'standup',   name:'Стендап',         amount:0 },
+      { id:'cushion',   name:'Подушка',         amount:0 }
     ]
   },
   settings: {
@@ -268,6 +253,7 @@ const DEFAULT_STATE = {
   }
 };
 
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let state = loadState();
 let notesQuery = '';
 let notesTag = '';
@@ -275,15 +261,14 @@ let notesTag = '';
 /* ============================================================
    FIREBASE
 ============================================================ */
-  const SHEETS_URL = "https://script.google.com/macros/s/AKfycbxGru--TuJWycbUsE9dIIPJ7aI3qvQkBMHqQhqsyg_eteZj1ltgYVjRB1QuzKBcFDSr/exec";
-
 function sendToSheets(type, debtName, amount, note) {
-  if(!SHEETS_URL) return;
+  const url = state.settings.sheetsUrl; // адрес хранится в личных данных, не в коде
+  if(!url) return;
   const date = new Date().toLocaleString('ru-RU');
   const rowData = [date, type, debtName, amount, note];
   
   // Отправляем данные в Google
-  fetch(SHEETS_URL, {
+  fetch(url, {
     method: 'POST',
     mode: 'no-cors', 
     headers: { 'Content-Type': 'text/plain' }, // text/plain чтобы Google не блокировал запрос
@@ -429,7 +414,7 @@ function saveState(){
     if(syncChannel) syncChannel.postMessage({ type:'update', payload: state });
     if(fbReady && fbUser && fbDb && fbInitialLoaded){
       fbDb.collection('users').doc(fbUser.uid).set({
-        data: state,
+        data: JSON.parse(JSON.stringify(state)),
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(e => console.warn('Firebase save error:', e));
     }
@@ -447,35 +432,27 @@ function migrate(s){
   if(!out.reserve || typeof out.reserve !== 'object') out.reserve = { balance: 0, log: [] };
   if(!Array.isArray(out.reserve.log)) out.reserve.log = [];
 
-  const sv = Number(s.version || 0);
-  if(sv < 6){
-    out.debts = structuredClone(d.debts);
-    out.budget.expenses = structuredClone(d.budget.expenses);
-    out.version = 6;
-  }
+  out.version = 6;
 
   ['cc400','cc255'].forEach(id=>{
     const dd = out.debts.find(x=>x.id===id);
     if(dd && !dd.churn) dd.churn = { enabled:true, coveredAmount:0, rounds:[], cycleStart:null, avgRound:50000 };
   });
-    // Принудительно добавляем дебетовую карту, если её еще нет в базе
-  if (!out.debts.find(x => x.id === 'debit_sister')) {
-    const debitCard = d.debts.find(x => x.id === 'debit_sister');
-    if (debitCard) out.debts.push(structuredClone(debitCard));
+  // раньше даты оплаченных сроков сохранялись на день раньше (из-за часового пояса)
+  if(!out.cyclesFixed){
+    out.debts.forEach(dd=>{
+      const fix = c => {
+        if(!c || !dd.dueDay) return c;
+        const [y,m,day] = c.split('-').map(Number);
+        const next = new Date(y, m-1, day+1);
+        const due = Math.min(dd.dueDay, new Date(next.getFullYear(), next.getMonth()+1, 0).getDate());
+        return next.getDate() === due ? ymd(next) : c;
+      };
+      if(dd.paidCycles) dd.paidCycles = dd.paidCycles.map(fix);
+      (out.payments||[]).filter(p=>p.debtId===dd.id && p.paidCycle).forEach(p=>p.paidCycle = fix(p.paidCycle));
+    });
+    out.cyclesFixed = true;
   }
-    // Добавляем номера карт в виде массива, если их нет
-  const cardNumbers = {
-    'cc400': ['4615'],
-    'cc255': ['0456', '6540', '1902'],
-    'alfa': ['1912']
-  };
-  
-  Object.keys(cardNumbers).forEach(id => {
-    const debt = out.debts.find(d => d.id === id);
-    if (debt) {
-      debt.last4 = cardNumbers[id]; // Сохраняем как массив
-    }
-  });
   return out;
 }
 
@@ -655,6 +632,96 @@ function getWeekKey(d = new Date()){
   const week = 1 + Math.round(((date - week1)/86400000 - 3 + (week1.getDay()+6)%7)/7);
   return `${date.getFullYear()}-W${week}`;
 }
+// дата с нужным числом месяца (31-е в коротком месяце = последний день)
+const monthDate = (y,m,day) => new Date(y, m, Math.min(day, new Date(y, m+1, 0).getDate()));
+function nextDue(day){
+  const t = today();
+  let d = monthDate(t.getFullYear(), t.getMonth(), day);
+  if(d < t) d = monthDate(t.getFullYear(), t.getMonth()+1, day);
+  return d;
+}
+// сколько процентов набежало с последнего известного остатка
+function accruedInterest(d){
+  if(!(d.rate > 0) || d.dailyRate) return 0;
+  const from = d.balanceDate ? new Date(d.balanceDate) : new Date(today() - 30*86400000);
+  from.setHours(0,0,0,0);
+  const days = Math.max(0, Math.round((today() - from) / 86400000));
+  return d.current * d.rate / 100 / 365 * days;
+}
+// единая логика платежа: для кнопки «Внести» и для резерва
+function applyPayment(d, amt, note, bankBalance, fromReserve){
+  const prev = { current:d.current, baseAmount:d.baseAmount ?? null, baseDate:d.baseDate ?? null, balanceDate:d.balanceDate ?? null, reservedAmount:d.reservedAmount ?? 0 };
+  let after = bankBalance != null ? bankBalance : dynCurrent(d) + accruedInterest(d) - amt;
+  after = after <= 1 ? 0 : Math.round(after*100)/100;
+  d.current = after;
+  d.balanceDate = ymd(today());
+  if(d.dailyRate){ d.baseAmount = after; d.baseDate = ymd(today()); }
+
+  let cycle = null;
+  if(d.dueDay){
+    cycle = ymd(nextDue(d.dueDay));
+    const paid = amt + state.payments.filter(p=>p.debtId===d.id && p.paidCycle===cycle).reduce((s,p)=>s+p.amount,0);
+    d.paidCycles = d.paidCycles || [];
+    // срок закрыт, только если внесено не меньше минимального платежа
+    if((paid >= (d.minPayment||0) || after === 0) && !d.paidCycles.includes(cycle)) d.paidCycles.push(cycle);
+  }
+  state.payments.push({
+    id:'p_'+Date.now(), debtId:d.id, amount:amt, date:new Date().toISOString(),
+    note, paidCycle:cycle, prev, after, fromReserve:!!fromReserve
+  });
+  if(fromReserve) d.reservedAmount = Math.max(0, prev.reservedAmount - amt);
+}
+
+/* ---------- план выплат ---------- */
+function planInfo(d, pay){
+  const months = pay > 0 ? Math.ceil(dynCurrent(d) / pay) : Infinity;
+  const end = isFinite(months) ? monthDate(today().getFullYear(), today().getMonth()+months, d.dueDay||1) : null;
+  return { months, end };
+}
+function renderPlan(d){
+  if(d.rate > 0 || d.dailyRate || d.current <= 0 || !(d.minPayment || d.planPayment)) return '';
+  const pay = d.planPayment || d.minPayment;
+  const i = planInfo(d, pay);
+  const m = today().getMonth(), y = today().getFullYear();
+  const paidNow = state.payments.filter(p=>p.debtId===d.id && new Date(p.date).getMonth()===m && new Date(p.date).getFullYear()===y)
+    .reduce((s,p)=>s+p.amount,0);
+  const saved = d.minPayment && pay > d.minPayment ? planInfo(d, d.minPayment).months - i.months : 0;
+  return `
+    <div class="churn-box">
+      <b>📅 План выплат</b>
+      <label>Хочу платить в месяц, ₽${d.minPayment ? ` (минимум ${fmtN(d.minPayment)})` : ''}</label>
+      <input type="number" min="0" step="any" value="${pay}" onchange="updatePlan('${d.id}', this.value)">
+      <div class="muted small" style="margin-top:.4rem">
+        Закроешь за <b>${monthsToText(i.months)}</b>${i.end ? ` · примерно <b>${i.end.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b>` : ''}
+        ${saved > 0 ? `<br>Быстрее, чем по минимуму, на <b style="color:var(--p2)">${monthsToText(saved)}</b>` : ''}
+        <br>В этом месяце внесено: <b>${fmt(paidNow)}</b> из ${fmt(pay)}
+      </div>
+    </div>`;
+}
+function updatePlan(id, v){
+  const d = state.debts.find(x=>x.id===id);
+  if(!d) return;
+  d.planPayment = Math.max(0, Number(v)||0);
+  saveState(); renderAll();
+}
+
+/* ---------- напоминания ---------- */
+async function enableNotifications(){
+  try{
+    if(!('Notification' in window) || !('serviceWorker' in navigator)) return toast('Этот браузер не умеет уведомления', 'err');
+    if(await Notification.requestPermission() !== 'granted') return toast('Уведомления запрещены в браузере', 'err');
+    const reg = await navigator.serviceWorker.ready;
+    const token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    if(!token) return toast('Не удалось получить токен', 'err');
+    state.fcmToken = token;
+    saveState(); renderAll(); toast('Напоминания включены');
+  }catch(e){ console.warn(e); toast('Ошибка: ' + e.message, 'err'); }
+}
+function updateSheetsUrl(v){
+  state.settings.sheetsUrl = v.trim();
+  saveState(); toast('Сохранено');
+}
+
 function toast(msg, type='ok'){
   const t = $('#toast');
   t.textContent = msg;
@@ -728,10 +795,9 @@ function upcomingEvents(days = 90){
 
     const paidCycles = d.paidCycles || [];
     if(d.dueDay){
-      let due = new Date(start.getFullYear(), start.getMonth(), d.dueDay);
-      if(due < start) due.setMonth(due.getMonth()+1);
+      let due = nextDue(d.dueDay);
       while(due <= end){
-        const dateStr = due.toISOString().slice(0,10);
+        const dateStr = ymd(due);
         if(!paidCycles.includes(dateStr)){
           const rem = new Date(due); rem.setDate(rem.getDate() - lead);
           if(rem >= start){
@@ -747,7 +813,7 @@ function upcomingEvents(days = 90){
             dueDate: dateStr
           });
         }
-        due = new Date(due); due.setMonth(due.getMonth()+1);
+        due = monthDate(due.getFullYear(), due.getMonth()+1, d.dueDay);
       }
     }
     if(d.statementDay){
@@ -758,6 +824,10 @@ function upcomingEvents(days = 90){
         st = new Date(st); st.setMonth(st.getMonth()+1);
       }
     }
+  });
+  (state.oneTime||[]).filter(o=>o.type==='standup').forEach(o=>{
+    const when = new Date(o.date); when.setHours(0,0,0,0);
+    if(when >= start && when <= end) events.push({ date:when, title:o.name, cls:'c-statement', type:'standup' });
   });
   return events.sort((a,b)=>a.date-b.date);
 }
@@ -833,7 +903,7 @@ function addReserveIncome(){
     title: 'Пополнить резерв',
     body: `
       <label>Сумма, ₽</label>
-      <input type="number" name="amount" value="10000" min="1" required autofocus>
+      <input type="number" name="amount" value="10000" min="1" required autofocus step="any">
       <label>На какой долг откладываем? (Конверт)</label>
       <select name="debtId">
         <option value="">— В общий котёл (без цели) —</option>
@@ -882,7 +952,7 @@ function addReserveTransfer(){
         ${active.map(d => `<option value="${d.id}">${esc(d.name)} — ${fmt(dynCurrent(d))}</option>`).join('')}
       </select>
       <label>Сумма, ₽</label>
-      <input type="number" name="amount" value="${Math.min(50000, Math.round(state.reserve.balance))}" min="1" required>
+      <input type="number" name="amount" value="${Math.min(50000, Math.round(state.reserve.balance))}" min="1" required step="any">
       <label>Заметка</label>
       <input name="note" placeholder="Прокрутка">
     `,
@@ -895,51 +965,12 @@ function addReserveTransfer(){
       const d = state.debts.find(x => x.id === data.debtId);
       if(!d){ toast('Долг не найден', 'err'); return false; }
 
-      d.reservedAmount = Math.max(0, (d.reservedAmount || 0) - amt);
-      
       state.reserve.balance -= amt;
 
-      const before = dynCurrent(d);
-      const after = Math.max(0, before - amt);
-      if(d.dailyRate && d.baseDate){
-        if(after <= 1){
-          d.baseAmount = 0;
-          d.baseDate = new Date().toISOString().slice(0,10);
-          d.dailyRate = 0;
-          d.note = (d.note || '') + ' · ✅ грейс восстановлен';
-        } else {
-          d.baseAmount = after;
-          d.baseDate = new Date().toISOString().slice(0,10);
-        }
-      }
-      d.current = after;
-
-      let markedCycle = null;
-      if(d.dueDay){
-        let due = new Date();
-        due.setDate(d.dueDay);
-        due.setHours(0,0,0,0);
-        if(due < today()) due.setMonth(due.getMonth()+1);
-        markedCycle = due.toISOString().slice(0,10);
-        d.paidCycles = d.paidCycles || [];
-        if(!d.paidCycles.includes(markedCycle)) d.paidCycles.push(markedCycle);
-      }
-
+      applyPayment(d, amt, (data.note || '') + ' (из резерва)', null, true);
       state.reserve.log.push({
-        id: 'r_'+Date.now(),
-        date: new Date().toISOString(),
-        type: 'out',
-        amount: amt,
-        target: d.name,
-        note: data.note || ''
-      });
-      state.payments.push({
-        id: 'p_'+Date.now(),
-        debtId: d.id,
-        amount: amt,
-        date: new Date().toISOString(),
-        note: (data.note || '') + ' (из резерва)',
-        paidCycle: markedCycle
+        id: 'r_'+Date.now(), date: new Date().toISOString(), type: 'out',
+        amount: amt, target: d.name, note: data.note || ''
       });
 
       saveState(); renderAll();
@@ -1000,7 +1031,7 @@ function addChurnRound(debtId){
       </div>
       <div id="roundHint" class="muted small" style="margin-bottom:.4rem">Ozon: деньги вернутся на карту, лимит восстановится</div>
       <label>Сумма круга, ₽</label>
-      <input type="number" name="amount" value="${Math.round(info?.avgRound || 50000)}" min="1" required autofocus>
+      <input type="number" name="amount" value="${Math.round(info?.avgRound || 50000)}" min="1" required autofocus step="any">
       <div class="row" style="margin-top:.6rem">
         <button type="button" class="btn ghost sm" onclick="this.form.amount.value=30000">30к</button>
         <button type="button" class="btn ghost sm" onclick="this.form.amount.value=50000">50к</button>
@@ -1096,7 +1127,7 @@ function churnSchedule(debt, days = 14){
 
 function renderChurnBlock(d){
   const i = churnInfo(d);
-  if(!i) return '';
+  if(!i || d.current <= 0) return '';
   const closed = i.remaining <= 0;
   const roundsList = (i.rounds || []).slice().reverse().slice(0, 6).map(r => {
     const tool = r.tool === 'wb' ? '🟣 WB' : '🔵 Ozon';
@@ -1205,6 +1236,8 @@ function churnBanner(){
   });
 }
   function calculateNoSpendStreak(){
+  if(!state.spends.length) return 0;
+  const first = Math.min(...state.spends.map(s=>+new Date(s.date)));
   let streak = 0;
   let checkDate = new Date();
   checkDate.setHours(0,0,0,0);
@@ -1220,6 +1253,7 @@ function churnBanner(){
     
     streak++;
     checkDate.setDate(checkDate.getDate() - 1); // Шагаем на день назад
+    if(checkDate < new Date(new Date(first).setHours(0,0,0,0))) break;
     
     if(streak > 365) break; // Защита от бесконечного цикла
   }
@@ -1322,13 +1356,6 @@ function renderOverview(){
       }).join('') || '<div class="muted small">Все циклы закрыты 🎉</div>'}
     </div>
 
-    <div class="card">
-      <h3>Рекомендуемые даты платежей</h3>
-      <div class="muted small">Под ЗП 10 и 20 числа:</div>
-      <div class="cal-item"><div class="cal-date c-reminder"><div class="d">11</div><div class="m">число</div></div><div class="cal-body"><div class="cal-title">Кредитка 255к</div><div class="cal-sub">Мин. платёж — после ЗП 10-го</div></div></div>
-      <div class="cal-item"><div class="cal-date c-payment"><div class="d">16</div><div class="m">число</div></div><div class="cal-body"><div class="cal-title">Кредит 40%</div><div class="cal-sub">Мин. платёж 16-го · после ЗП 10-го</div></div></div>
-      <div class="cal-item"><div class="cal-date c-risk"><div class="d">26</div><div class="m">число</div></div><div class="cal-body"><div class="cal-title">Кредитка 400к</div><div class="cal-sub">Закрытие грейса — есть 5 дней на добивку</div></div></div>
-    </div>
   `;
 }
 
@@ -1381,6 +1408,7 @@ function renderDebts(){
         ` : ''}
         <div class="progress"><div class="progress-fill" style="width:${pct}%;background:${closed?'var(--p2)':d.color}"></div></div>
         ${renderChurnBlock(d)}
+        ${renderPlan(d)}
         <div class="row" style="margin-top:.6rem">
           ${closed
             ? `<span class="muted small">Долг закрыт 🎉</span>`
@@ -1442,15 +1470,6 @@ function renderCalendar(){
       </div>` : ''}
 
     <div class="card">
-      <h3>Рекомендуемая схема</h3>
-      <div class="muted small">ЗП 10 и 20 → платим 11, 16, 26</div>
-      <div class="cal-item"><div class="cal-date c-reminder"><div class="d">11</div><div class="m">число</div></div><div class="cal-body"><div class="cal-title">Кредитка 255к — мин. платёж</div><div class="cal-sub">Сразу после ЗП 10-го</div></div></div>
-      <div class="cal-item"><div class="cal-date c-payment"><div class="d">16</div><div class="m">число</div></div><div class="cal-body"><div class="cal-title">Кредит 40%</div><div class="cal-sub">После ЗП 10-го</div></div></div>
-      <div class="cal-item"><div class="cal-date c-risk"><div class="d">26</div><div class="m">число</div></div><div class="cal-body"><div class="cal-title">Кредитка 400к — грейс</div><div class="cal-sub">Дедлайн закрытия грейса</div></div></div>
-      <button class="btn ghost" style="margin-top:.7rem;width:100%" onclick="applyRecommendedDates()">Применить рекомендованные даты</button>
-    </div>
-
-    <div class="card">
       <h3>🗓 План кругов (по ₽/день)</h3>
       ${state.debts.map(d => {
         const sched = churnSchedule(d, 14);
@@ -1475,16 +1494,6 @@ function renderCalendar(){
       ${items || '<div class="muted small">Событий нет</div>'}
     </div>
   `;
-}
-
-function applyRecommendedDates(){
-  const map = { cc255: 11, loan: 16, cc400: 26 };
-  Object.entries(map).forEach(([id, day]) => {
-    const d = state.debts.find(x=>x.id===id);
-    if(d) d.dueDay = day;
-  });
-  saveState(); renderAll();
-  toast('Даты обновлены: 11 / 16 / 26');
 }
 
 /* ============================================================
@@ -1565,6 +1574,13 @@ function renderIncome(){
     </div>
 
     <div class="card">
+      <h3>Настройки</h3>
+      <button class="btn primary" style="width:100%" onclick="enableNotifications()">🔔 ${state.fcmToken ? 'Обновить' : 'Включить'} напоминания</button>
+      <label>Адрес скрипта Google-таблицы (необязательно)</label>
+      <input type="url" value="${esc(state.settings.sheetsUrl||'')}" placeholder="https://script.google.com/…" onchange="updateSheetsUrl(this.value)">
+    </div>
+
+    <div class="card">
       <h3>Разовые расходы</h3>
       <div id="oneTimeList"></div>
       <button class="btn ghost" style="margin-top:.6rem;width:100%" onclick="openAddOneTimeModal()">+ Добавить разовый расход</button>
@@ -1610,7 +1626,7 @@ function renderSmenCalc(){
 }
 
 function renderOneTime(){
-  const list = state.oneTime.map(o=>`
+  const list = state.oneTime.filter(o=>o.type!=='standup').map(o=>`
     <div class="row" style="justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border)">
       <span>${esc(o.name)}</span>
       <span><b>${fmt(o.amount)}</b> <button class="btn ghost sm" onclick="deleteOneTime('${o.id}')">🗑</button></span>
@@ -1623,7 +1639,7 @@ function openAddOneTimeModal(){
     title: 'Разовый расход',
     body: `
       <label>Название</label><input name="name" required>
-      <label>Сумма, ₽</label><input type="number" name="amount" min="1" required>
+      <label>Сумма, ₽</label><input type="number" name="amount" min="1" required step="any">
     `,
     onSubmit: data => {
       state.oneTime.push({ id:'o_'+Date.now(), name:data.name, amount:Number(data.amount) });
@@ -1732,16 +1748,11 @@ function renderStandup(){
       <div class="cal-item"><div class="cal-date c-risk"><div class="d">12–18</div><div class="m">мес</div></div><div class="cal-body"><div class="cal-title">2–3 выступления/нед: 10–15к/мес</div><div class="cal-sub">+ нейро на потоке</div></div></div>
     </div>
   `;
+  const sdz = $('#standupDropZone');
+  const sfi = $('#standupFile');
+  sdz.onclick = () => sfi.click();
+  sfi.onchange = e => { const f = e.target.files[0]; if(f) handleStandupPhoto(f); };
 }
-    const sdz = document.getElementById('standupDropZone');
-  const sfi = document.getElementById('standupFile');
-  if(sdz && sfi){
-    sdz.onclick = () => sfi.click();
-    sfi.onchange = (e) => {
-      const file = e.target.files[0];
-      if(file) handleStandupPhoto(file);
-    };
-  }
   function openAddStandupModal(dateVal = '', titleVal = '') {
   openModal({
     title: 'Новое выступление',
@@ -1749,7 +1760,7 @@ function renderStandup(){
       <label>Дата и время</label>
       <input type="datetime-local" name="date" value="${dateVal}" required>
       <label>Название / Место</label>
-      <input name="title" value="${titleVal}" placeholder="Например: Опен-мик в Stand-Up Club" required>
+      <input name="title" value="${esc(titleVal)}" placeholder="Например: Опен-мик в Stand-Up Club" required>
     `,
     submitText: 'Добавить в календарь',
     onSubmit: data => {
@@ -1829,7 +1840,7 @@ function openAddJokeModal(){
       <label>Текст шутки</label>
       <textarea name="text" placeholder="Вставить панчлайн..." required></textarea>
       <label>Теги (через пробел)</label>
-      <input name="tags" placeholder="долги банк аня">
+      <input name="tags" placeholder="долги банк">
     `,
     submitText: 'Сохранить шутку',
     onSubmit: data => {
@@ -2015,7 +2026,7 @@ function skipWizardStep() {
 async function handleScreenFiles(files, forcedDebtId = null){
   const imgs = files.filter(f => f.type.startsWith('image/'));
   if(!imgs.length) return;
-  const status = $('#ocrStatus');
+  const status = { set innerHTML(v){ const el = $('#ocrStatus'); if(el) el.innerHTML = v; } };
 
   for(const file of imgs){
     const id = 'sc_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
@@ -2040,12 +2051,14 @@ async function handleScreenFiles(files, forcedDebtId = null){
       saveState();
       status.innerHTML = `✅ «${esc(file.name)}» — распознано`;
       openOcrConfirmModal(meta);
+      await new Promise(done => modalOnClose = done);
     }catch(e){
       console.error(e);
       status.innerHTML = `❌ Ошибка на «${esc(file.name)}»: ${esc(e.message)}`;
     }
   }
   renderScreens();
+  if(forcedDebtId && wizardDebts.length) showWizardStep();
 }
 
 function addManualBalRow(){
@@ -2253,7 +2266,7 @@ function openAddSpendModal(){
     title: 'Ручная трата',
     body: `
       <label>Сумма, ₽ (минус для траты)</label>
-      <input type="number" name="amount" value="-100" required autofocus>
+      <input type="number" name="amount" value="-100" required autofocus step="any">
       <label>Магазин / комментарий</label>
       <input name="merchant" placeholder="Пятёрочка">
       <label>Категория</label>
@@ -2310,7 +2323,7 @@ function renderNotes(){
   $('#panel-notes').innerHTML = `
     <div class="card">
       <h3>Новая заметка</h3>
-      <label>Заголовок</label><input id="noteTitle" placeholder="Например: долг юристам 47к">
+      <label>Заголовок</label><input id="noteTitle" placeholder="Например: про долги">
       <label>Текст</label><textarea id="noteText" placeholder="Что здесь смешного?"></textarea>
       <label>Теги (через пробел)</label><input id="noteTags" placeholder="долги бариста кредит">
       <button class="btn success" style="margin-top:.7rem;width:100%" onclick="saveNote()">Сохранить</button>
@@ -2341,65 +2354,23 @@ function openPayModal(debtId){
     body: `
       <div class="muted small">Остаток: <b>${fmt(dynCurrent(d))}</b></div>
       <label>Сумма, ₽</label>
-      <input type="number" name="amount" value="${d.minPayment||''}" min="1" required autofocus>
+      <input type="number" name="amount" value="${d.planPayment||d.minPayment||''}" min="1" step="any" required autofocus>
       <div class="row" style="margin-top:.6rem">
         ${d.minPayment?`<button type="button" class="btn ghost sm" onclick="this.form.amount.value=${d.minPayment}">Мин. ${fmtN(d.minPayment)}</button>`:''}
-        <button type="button" class="btn ghost sm" onclick="this.form.amount.value=${Math.round(dynCurrent(d))}">Всё (${fmtN(dynCurrent(d))})</button>
+        <button type="button" class="btn ghost sm" onclick="this.form.amount.value=${Math.ceil(dynCurrent(d)+accruedInterest(d))}">Всё (${fmtN(Math.ceil(dynCurrent(d)+accruedInterest(d)))})</button>
       </div>
       <label>Заметка</label>
       <input name="note" placeholder="Например: с ЗП">
+      ${d.rate>0 ? `<label>Остаток по банку после платежа (если знаешь)</label>
+      <input type="number" name="bank" min="0" step="any" placeholder="Иначе посчитаю с процентами">` : ''}
     `,
     submitText: 'Внести',
     onSubmit: data => {
       const amt = Number(data.amount);
       if(!amt || amt<=0) return false;
 
-            const before = dynCurrent(d);
-      let after = before;
-
-      // Если у долга есть ставка (как у кредита 40%), считаем проценты
-      if (d.rate > 0) {
-        const monthlyRate = d.rate / 100 / 12; // Месячная ставка
-        const interest = before * monthlyRate; // Сколько уходит банку на проценты
-        const bodyPay = amt - interest; // Сколько реально уходит в тело долга
-        
-        if (bodyPay > 0) {
-          after = Math.max(0, before - bodyPay);
-        } else {
-          after = before; // Если платёж меньше процентов, долг даже растёт, но мы не будем его увеличивать в трекере
-        }
-      } else {
-        after = Math.max(0, before - amt); // Для карт без процентов
-      }
-      if(d.dailyRate && d.baseDate){
-        if(after <= 1){
-          d.baseAmount = 0;
-          d.baseDate = new Date().toISOString().slice(0,10);
-          d.dailyRate = 0;
-          d.note = (d.note || '') + ' · ✅ грейс восстановлен';
-        } else {
-          d.baseAmount = after;
-          d.baseDate = new Date().toISOString().slice(0,10);
-        }
-      }
-      d.current = after;
-
-      let markedCycle = null;
-      if(d.dueDay){
-        let due = new Date();
-        due.setDate(d.dueDay);
-        due.setHours(0,0,0,0);
-        if(due < today()) due.setMonth(due.getMonth()+1);
-        markedCycle = due.toISOString().slice(0,10);
-        d.paidCycles = d.paidCycles || [];
-        if(!d.paidCycles.includes(markedCycle)) d.paidCycles.push(markedCycle);
-      }
-
-      state.payments.push({
-        id: 'p_'+Date.now(), debtId: d.id, amount: amt,
-        date: new Date().toISOString(), note: data.note||'',
-        paidCycle: markedCycle
-      });
+      const bank = data.bank === undefined || data.bank === '' ? null : Number(data.bank);
+      applyPayment(d, amt, data.note||'', bank, false);
       saveState(); renderAll();
       sendToSheets('Платёж', d.name, amt, data.note || '');
       toast(`Платёж ${fmt(amt)} по «${d.name}»`);
@@ -2413,8 +2384,17 @@ function undoPayment(paymentId){
   if(!confirm(`Отменить платёж ${fmt(p.amount)}?`)) return;
   const d = state.debts.find(x=>x.id===p.debtId);
   if(d){
-    d.current = Math.min(d.initial, d.current + p.amount);
-    if(d.dailyRate && d.baseDate) d.baseAmount = d.current;
+    const later = state.payments.slice(state.payments.indexOf(p)+1).some(x=>x.debtId===p.debtId);
+    if(p.prev && !later) Object.assign(d, p.prev); // последний платёж: вернуть всё как было
+    else {
+      d.current = dynCurrent(d) + p.amount;
+      if(d.dailyRate){ d.baseAmount = d.current; d.baseDate = ymd(today()); }
+    }
+    if(p.fromReserve){
+      state.reserve.balance += p.amount;
+      if(later) d.reservedAmount = (d.reservedAmount || 0) + p.amount;
+      state.reserve.log.push({ id:'r_'+Date.now(), date:new Date().toISOString(), type:'in', amount:p.amount, debtId:null, note:'отмена платежа' });
+    }
     if(p.paidCycle && Array.isArray(d.paidCycles)){
       d.paidCycles = d.paidCycles.filter(c => c !== p.paidCycle);
     }
@@ -2430,11 +2410,11 @@ function openAddDebtModal(){
     body: `
       <label>Название</label><input name="name" required>
       <div class="grid2">
-        <div><label>Сумма, ₽</label><input type="number" name="amount" min="1" required></div>
-        <div><label>Ставка, %</label><input type="number" name="rate" value="0" min="0"></div>
+        <div><label>Сумма, ₽</label><input type="number" name="amount" min="1" required step="any"></div>
+        <div><label>Ставка, %</label><input type="number" name="rate" value="0" min="0" step="any"></div>
       </div>
       <div class="grid2">
-        <div><label>Мин. платёж</label><input type="number" name="minPayment" value="0" min="0"></div>
+        <div><label>Мин. платёж</label><input type="number" name="minPayment" value="0" min="0" step="any"></div>
         <div><label>Приоритет</label><input type="number" name="priority" value="${state.debts.length+1}" min="1"></div>
       </div>
       <div class="grid2">
@@ -2468,16 +2448,20 @@ function openEditDebtModal(debtId){
     body: `
       <label>Название</label><input name="name" value="${esc(d.name)}" required>
       <div class="grid2">
-        <div><label>Текущий остаток</label><input type="number" name="current" value="${d.current}" min="0"></div>
-        <div><label>Начальная сумма</label><input type="number" name="initial" value="${d.initial}" min="1"></div>
+        <div><label>Текущий остаток</label><input type="number" name="current" value="${Math.round(dynCurrent(d)*100)/100}" min="0" step="any"></div>
+        <div><label>Начальная сумма</label><input type="number" name="initial" value="${d.initial}" min="1" step="any"></div>
       </div>
       <div class="grid2">
-        <div><label>Ставка, %</label><input type="number" name="rate" value="${d.rate}" min="0"></div>
-        <div><label>Мин. платёж</label><input type="number" name="minPayment" value="${d.minPayment}" min="0"></div>
+        <div><label>Ставка, %</label><input type="number" name="rate" value="${d.rate}" min="0" step="any"></div>
+        <div><label>Мин. платёж</label><input type="number" name="minPayment" value="${d.minPayment}" min="0" step="any"></div>
       </div>
       <div class="grid2">
         <div><label>День платежа</label><input type="number" name="dueDay" value="${d.dueDay||''}" min="1" max="31"></div>
         <div><label>Приоритет</label><input type="number" name="priority" value="${d.priority}" min="1"></div>
+      </div>
+      <div class="grid2">
+        <div><label>День выписки</label><input type="number" name="statementDay" value="${d.statementDay||''}" min="1" max="31"></div>
+        <div><label>Последние 4 цифры карт</label><input name="last4" value="${esc((d.last4||[]).join(' '))}" placeholder="через пробел"></div>
       </div>
       <label>Заметка</label>
       <input name="note" value="${esc(d.note||'')}">
@@ -2485,7 +2469,13 @@ function openEditDebtModal(debtId){
     `,
     onSubmit: data => {
       d.name = data.name;
-      d.current = Math.max(0, Number(data.current)||0);
+      const cur = Math.max(0, Number(data.current)||0);
+      if(Math.abs(cur - dynCurrent(d)) > 0.01){
+        d.current = cur; d.balanceDate = ymd(today());
+        if(d.dailyRate){ d.baseAmount = cur; d.baseDate = ymd(today()); }
+      }
+      d.statementDay = data.statementDay?Number(data.statementDay):null;
+      d.last4 = data.last4.split(/[\s,]+/).filter(Boolean);
       d.initial = Math.max(1, Number(data.initial)||1);
       d.rate = Number(data.rate)||0;
       d.minPayment = Number(data.minPayment)||0;
@@ -2584,6 +2574,7 @@ function toggleTag(tag){ notesTag = (notesTag === tag) ? '' : tag; renderNotes()
    MODAL
 ============================================================ */
 let modalSubmitHandler = null;
+let modalOnClose = null;
 function openModal({title, body, submitText='Сохранить', onSubmit}){
   $('#modalTitle').textContent = title;
   $('#modalBody').innerHTML = body;
@@ -2592,12 +2583,18 @@ function openModal({title, body, submitText='Сохранить', onSubmit}){
   $('#modal').classList.remove('hidden');
   setTimeout(()=>{ const f = $('#modalBody input, #modalBody textarea'); if(f) f.focus(); }, 60);
 }
-function closeModal(){ $('#modal').classList.add('hidden'); modalSubmitHandler = null; }
+function closeModal(){
+  $('#modal').classList.add('hidden'); modalSubmitHandler = null;
+  const cb = modalOnClose; modalOnClose = null;
+  if(cb) cb();
+}
 $('#modalForm').addEventListener('submit', e=>{
   e.preventDefault();
   if(!modalSubmitHandler) return closeModal();
   const data = Object.fromEntries(new FormData(e.target));
-  if(modalSubmitHandler(data) !== false) closeModal();
+  const handler = modalSubmitHandler;
+  // мастер открывает следующее окно сам, поэтому закрываем только своё
+  if(handler(data) !== false && modalSubmitHandler === handler) closeModal();
 });
 $('#modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
@@ -2683,7 +2680,8 @@ $('#importFile').addEventListener('change', e=>{
 ============================================================ */
   // Автообновление PWA
 if ('serviceWorker' in navigator) {
-  let refreshing = false;
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW:', e));
+  let refreshing = !navigator.serviceWorker.controller; // при первой установке не перезагружаем
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (refreshing) return;
     refreshing = true;
