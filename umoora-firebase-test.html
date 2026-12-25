@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>UMOORA — проверка Firebase</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111014;color:#f5f4f8;font:15px/1.6 system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}main{width:min(100%,520px);border:1px solid #33313a;border-radius:20px;padding:26px;background:#1a191f}h1{font-size:27px;margin:6px 0 8px;line-height:1.2;letter-spacing:-.7px}small,.dim{color:#aaa7b4}.brand{font-weight:750;color:#c2b3ff;letter-spacing:1.5px;font-size:12px}p{margin:10px 0 18px}button{border:0;border-radius:10px;padding:13px 15px;background:#c2b3ff;color:#1b1435;font-size:15px;font-weight:700;cursor:pointer;min-height:44px;width:100%;margin-top:8px}button:disabled{opacity:.42;cursor:not-allowed}button.alt{background:transparent;color:#d4cbf5;border:1px solid #494451}ul{padding:0;list-style:none;margin:20px 0}li{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #35323d}li:last-child{border-bottom:1px solid #35323d}.state{width:24px;color:#aaa7b4;text-align:center;flex:none}.ok .state{color:#8ce5b5}.fail .state{color:#ff9797}.detail{font-size:12px;color:#b9b5c3;overflow-wrap:anywhere;display:block}#result{font-weight:650;overflow-wrap:anywhere}code{font-size:12px;overflow-wrap:anywhere}#copy{display:none}#error{color:#ff9797;overflow-wrap:anywhere}a{color:#c2b3ff}
+</style></head>
+<body><main><div class="brand">UMOORA / FIREBASE</div><h1>Проверка подключения</h1><p class="dim">Войти в Google и проверить одну отдельную тестовую задачу. Реальные записи не читаются и не меняются.</p>
+<div id="session" role="status">Загрузка Firebase…</div><div id="error" role="alert"></div>
+<button id="login" disabled>Войти через Google</button><button id="run" disabled>Проверить Firebase</button><button class="alt" id="logout" disabled>Выйти из теста</button>
+<ul id="steps" aria-live="polite">
+<li id="create"><span class="state">○</span><div>Создание тестовой задачи<span class="detail"></span></div></li>
+<li id="read"><span class="state">○</span><div>Чтение с сервера<span class="detail"></span></div></li>
+<li id="update"><span class="state">○</span><div>Обновление задачи<span class="detail"></span></div></li>
+<li id="stale"><span class="state">○</span><div>Защита от старой версии<span class="detail"></span></div></li>
+<li id="cleanup"><span class="state">○</span><div>Очистка тестовой задачи<span class="detail"></span></div></li></ul>
+<div id="result" role="status"></div><small id="id"></small><button class="alt" id="copy">Скопировать результат</button>
+<p class="dim"><small>Не закрывай страницу до окончания. После успешной проверки останется только пустая служебная отметка. При прерывании возможно сохранение отдельной задачи с пометкой [ТЕСТ UMOORA].</small></p></main>
+<script>/* UMOORA v2 storage core. No network access by itself. */
+(function(root,factory){const v=factory();if(typeof module==='object'&&module.exports)module.exports=v;else root.UMOORAStore=v})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const clone=v=>JSON.parse(JSON.stringify(v));
+const clean=v=>clone(v);
+const eq=(a,b)=>{if(a===b)return true;if(typeof a!==typeof b||a===null||b===null||typeof a!=='object')return false;if(Array.isArray(a)!==Array.isArray(b))return false;const ka=Object.keys(a).sort(),kb=Object.keys(b).sort();return ka.length===kb.length&&ka.every((k,i)=>k===kb[i]&&eq(a[k],b[k]))};
+const groups=['legal','finance','work','standup','life'], priorities=['urgent','normal','low'], statuses=['open','waiting','done'];
+const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id);
+function validDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v}
+function task(t){
+ if(!t||!safeId(t.id)||!groups.includes(t.group)||typeof t.title!=='string'||!t.title.trim()||t.title.length>160||
+ typeof t.next!=='string'||t.next.length>1000||!priorities.includes(t.priority)||!statuses.includes(t.status)||!validDate(t.due)||typeof t.demo!=='boolean')throw Error('Некорректная задача.');
+ const stamp=v=>typeof v==='string'&&v.length<=64?v:'';
+ return {id:t.id,group:t.group,title:t.title.trim(),next:t.next,priority:t.priority,due:t.due,status:t.status,demo:t.demo,createdAt:stamp(t.createdAt),updatedAt:stamp(t.updatedAt)};
+}
+const arr=v=>Array.isArray(v)?v:[];
+function pack(state){
+ const o={};function put(id,kind,data){o[id]={kind,data:clean(data)}}
+ put('finance','finance',{debts:arr(state.debts),payments:arr(state.payments),reserve:state.reserve||{balance:0,log:[]},shifts:arr(state.shifts),balances:state.balances||{},spends:arr(state.spends),budget:state.budget||{},oneTime:arr(state.oneTime).filter(x=>x.type!=='standup'),cyclesFixed:!!state.cyclesFixed});
+ put('standup','standup',{standup:state.standup||{},jokes:arr(state.jokes),events:arr(state.oneTime).filter(x=>x.type==='standup')});
+ put('notes','notes',{notes:arr(state.notes)});
+ const p=state.settings||{};
+ // Explicit allow-list. No cloud tokens, webhook URLs, or embedded screenshots.
+ put('settings','settings',{theme:p.theme==='light'?'light':'dark',strategy:p.strategy==='snowball'?'snowball':'avalanche',maxLifeBudget:Number.isFinite(p.maxLifeBudget)?p.maxLifeBudget:40000,salaryDays:arr(p.salaryDays).filter(x=>Number.isInteger(x)&&x>=1&&x<=31),reminderLeadDays:Number.isFinite(p.reminderLeadDays)?p.reminderLeadDays:5});
+ for(const t of arr(state.lifeTasks)){const v=task(t),id='task_'+v.id;if(Object.hasOwn(o,id))throw Error('Повторяющийся ID задачи.');put(id,'task',v)}
+ return o;
+}
+function unpack(records,defaultState){
+ const s=clone(defaultState);s.lifeTasks=[];s.screens=[];
+ for(const r of records){if(r.deleted)continue;const d=clone(r.data);switch(r.kind){
+ case 'finance': for(const k of ['debts','payments','reserve','shifts','balances','spends','budget','cyclesFixed'])if(Object.hasOwn(d,k))s[k]=d[k];s.oneTime=arr(d.oneTime);break;
+ case 'standup':s.standup=d.standup;s.jokes=arr(d.jokes);break;
+ case 'notes':s.notes=arr(d.notes);break;
+ case 'settings':s.settings={...s.settings,...d};break;
+ case 'task':s.lifeTasks.push(task(d));break;
+ }}
+ const standup=records.find(r=>r.id==='standup'&&!r.deleted);if(standup)s.oneTime=arr(s.oneTime).concat(arr(standup.data.events));
+ delete s.fcmToken;delete s.settings.sheetsUrl;return s;
+}
+function activeMap(records){const out={};for(const r of records)if(!r.deleted)out[r.id]={kind:r.kind,data:clone(r.data)};return out}
+class Conflict extends Error{constructor(ids){super('Версия изменена в другом окне: '+ids.join(', '));this.name='Conflict';this.ids=ids}}
+function changes(old,next,records){
+ const versions=new Map(records.map(r=>[r.id,r]));
+ const result=[];
+ for(const id of new Set([...Object.keys(old),...Object.keys(next)])){
+   const a=old[id],b=next[id];if(eq(a,b))continue;
+   if(!a&&!b)continue;
+   result.push({id,expected:versions.get(id)?.rev||0,kind:(b||a).kind,deleted:!b,data:b?clone(b.data):{}});
+ }
+ return result;
+}
+function validateWrites(writes){
+ if(writes.length>100)throw Error('Слишком много изменений за один раз. Раздели на части.');
+ let bytes=0;
+ const set=new Set();
+ for(const w of writes){
+  if(set.has(w.id))throw Error('Повторяющаяся запись.');set.add(w.id);
+  if(!Number.isInteger(w.expected)||w.expected<0)throw Error('Некорректная версия.');
+  if(w.kind==='task'){if(!/^task_[A-Za-z0-9_-]{1,100}$/.test(w.id))throw Error('Некорректный ID.');if(!w.deleted&&'task_'+task(w.data).id!==w.id)throw Error('Несоответствие ID.')}
+  else if(!['finance','standup','notes','settings'].includes(w.kind)||w.id!==w.kind||w.deleted)throw Error('Некорректный раздел.');
+  const n=new TextEncoder().encode(JSON.stringify(w.data)).length;bytes+=n;
+  if(n>650000)throw Error('Запись слишком большая. Нужна разбивка раздела.');
+ }
+ if(bytes>4000000)throw Error('Слишком большой пакет данных.');
+}
+function newRecord(w){return {id:w.id,kind:w.kind,rev:w.expected+1,deleted:w.deleted,data:clone(w.data),updatedAt:new Date().toISOString()}}
+class MemoryDriver{
+ constructor(){this.profiles=new Map()}
+ async read(profile){return clone([...((this.profiles.get(profile)||new Map()).values())])}
+ async commit(profile,writes){
+  validateWrites(writes);const m=this.profiles.get(profile)||new Map();
+  const bad=writes.filter(w=>(m.get(w.id)?.rev||0)!==w.expected).map(w=>w.id);
+  if(bad.length)throw new Conflict(bad);
+  const out=writes.map(newRecord);for(const r of out)m.set(r.id,r);this.profiles.set(profile,m);return clone(out)
+ }
+}
+class IDBDriver{
+ constructor(name='umoora-stage2-records-v1'){this.name=name;this.promise=null}
+ async open(){
+  if(!this.promise)this.promise=new Promise((res,rej)=>{
+   const q=indexedDB.open(this.name,1);q.onupgradeneeded=()=>{const s=q.result.createObjectStore('docs',{keyPath:['profile','id']});s.createIndex('byProfile','profile')};
+   q.onerror=()=>rej(q.error||Error('Не открылась база'));q.onblocked=()=>rej(Error('База занята другой версией'));q.onsuccess=()=>{q.result.onversionchange=()=>{q.result.close();this.promise=null};res(q.result)}
+  }).catch(e=>{this.promise=null;throw e});
+  return this.promise
+ }
+ async read(profile){
+  const db=await this.open();return new Promise((res,rej)=>{
+   const tx=db.transaction('docs','readonly'),q=tx.objectStore('docs').index('byProfile').getAll(profile);
+   q.onerror=()=>rej(q.error);tx.onabort=()=>rej(tx.error||Error('Чтение прервано'));
+   q.onsuccess=()=>res(q.result.map(({profile,...r})=>r));
+  })
+ }
+ async commit(profile,writes){
+  validateWrites(writes);if(!writes.length)return [];
+  const db=await this.open();return new Promise((res,rej)=>{
+   const tx=db.transaction('docs','readwrite'),s=tx.objectStore('docs');let remain=writes.length,failure=null;const old=new Map();let result=[];
+   tx.oncomplete=()=>res(result);tx.onabort=()=>rej(failure||tx.error||Error('Запись прервана'));tx.onerror=()=>{};
+   for(const w of writes){const q=s.get([profile,w.id]);q.onerror=()=>{failure=q.error;tx.abort()};q.onsuccess=()=>{old.set(w.id,q.result);if(--remain)return;
+      const bad=writes.filter(x=>(old.get(x.id)?.rev||0)!==x.expected).map(x=>x.id);
+      if(bad.length){failure=new Conflict(bad);tx.abort();return}
+      result=writes.map(newRecord);for(const r of result)s.put({profile,...r});
+   }}
+  })
+ }
+}
+class Session{
+ constructor(driver,profile){this.driver=driver;this.profile=profile;this.records=[];this.view={};this.queue=Promise.resolve();this.error=null}
+ async load(){await this.queue.catch(()=>{});this.records=await this.driver.read(this.profile);this.view=activeMap(this.records);this.error=null;this.queue=Promise.resolve();return clone(this.records)}
+ save(desired){
+  const next=clone(desired);
+  const work=this.queue.then(async()=>{
+   if(this.error)throw this.error;
+   const writes=changes(this.view,next,this.records);validateWrites(writes);
+   const updated=writes.length?await this.driver.commit(this.profile,writes):[];
+   const byId=new Map(this.records.map(r=>[r.id,r]));for(const r of updated)byId.set(r.id,r);
+   this.records=[...byId.values()];this.view=next;return {count:updated.length,records:clone(this.records)}
+  });
+  this.queue=work.catch(e=>{this.error=e});
+  return work;
+ }
+}
+function importTasks(raw,existing){
+ let list;
+ if(raw&&raw.format==='umoora-v2-backup-v1'&&Array.isArray(raw.records))list=raw.records.filter(r=>r&&r.kind==='task'&&!r.deleted).map(r=>r.data);
+ else if(raw&&raw.previewFormat==='umoora-stage1-v1'&&Array.isArray(raw.lifeTasks))list=raw.lifeTasks;
+ else throw Error('Выбери JSON из UMOORA 1-го или 2-го этапа.');
+ if(list.length>1000)throw Error('Файл содержит слишком много задач.');
+ const ids=new Map(existing.map(t=>[t.id,t])),add=[],conflicts=[];let skipped=0;const seen=new Set();
+ for(const x of list){
+  const t=task({...x,updatedAt:x?.updatedAt||''});
+  if(seen.has(t.id))throw Error('В файле повторяется ID.');
+  seen.add(t.id);
+  if(t.demo){skipped++;continue}
+  const prev=ids.get(t.id);
+  if(prev){if(eq(task(prev),t))skipped++;else conflicts.push(t.title);continue}
+  add.push(t)
+ }
+ if(add.length>100)throw Error('За один импорт можно добавить до 100 задач.');
+ return {add,conflicts,skipped}
+}
+return {clone,eq,task,pack,unpack,activeMap,changes,validateWrites,newRecord,Conflict,MemoryDriver,IDBDriver,Session,importTasks};
+});
+</script>
+<script>(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('../stage2/store.js'));else root.UMOORASmoke=factory(root.UMOORAStore)})(globalThis,function(U){
+'use strict';
+const prefix='[ТЕСТ UMOORA] ';
+const permissionDenied=e=>String(e?.code||'').replace(/^firestore\//,'')==='permission-denied';
+function assert(ok,msg){if(!ok)throw Error(msg)}
+async function run({db,auth,serverTimestamp,id,emit=()=>{}}){
+ const uid=auth.currentUser?.uid;assert(uid&&!uid.includes('/')&&!auth.currentUser?.isAnonymous,'Войди через Google.');
+ assert(/^umoora_smoke_[a-f0-9]{32}$/.test(id),'Некорректный тестовый ID.');
+ const docId='task_'+id;const ref=db.collection('users').doc(uid).collection('umoora_v2_docs').doc(docId);
+ const owner=()=>assert(auth.currentUser?.uid===uid&&!auth.currentUser?.isAnonymous,'Аккаунт изменился — остановка.');
+ const get=async()=>{owner();const s=await ref.get({source:'server'});owner();return s.exists?s.data():null};
+ const time=new Date().toISOString();
+ const data=U.task({id,group:'life',title:prefix+'Проверка соединения',next:'Служебная проверка',priority:'normal',due:'',status:'open',demo:false,createdAt:time,updatedAt:time});
+ const isOurs=r=>r?.kind==='task'&&!r.deleted&&r.data?.id===id&&r.data?.title===data.title&&r.data?.createdAt===time;
+ async function commit(expected,deleted,value){
+   owner();const w={id:docId,kind:'task',expected,deleted,data:value};U.validateWrites([w]);
+   await db.runTransaction(async tx=>{owner();const snap=await tx.get(ref);owner();const old=snap.exists?snap.data():null;
+     if((old?.rev||0)!==expected)throw new U.Conflict([docId]);
+     if(expected!==0)assert(isOurs(old),'Запись отличается от тестовой.');
+     const {id:ignore,...record}=U.newRecord(w);tx.set(ref,{...record,updatedAt:serverTimestamp()});
+   });owner();
+ }
+ let attempted=false,ok=false,clean='not-created',failure=null,stage='create';
+ try{
+   assert(await get()===null,'Тестовый ID уже существует. Запусти новую проверку.');
+   attempted=true;await commit(0,false,data);emit('create','ok');
+   stage='read';let current=await get();assert(isOurs(current)&&current.rev===1&&U.eq(current.data,data),'Сервер вернул неожиданную запись.');emit('read','ok');
+   stage='update';const changed={...data,status:'done',updatedAt:new Date().toISOString()};await commit(1,false,changed);
+   current=await get();assert(isOurs(current)&&current.rev===2&&U.eq(current.data,changed),'Обновление не подтверждено сервером.');emit('update','ok');
+   stage='stale';let denied=false;owner();
+   try{await ref.set({kind:'task',rev:2,deleted:false,data,updatedAt:serverTimestamp()});}
+   catch(e){if(!permissionDenied(e))throw e;denied=true;}
+   owner();assert(denied,'Правила разрешили запись устаревшей версии.');current=await get();assert(current?.rev===2&&U.eq(current.data,changed),'Данные изменились во время проверки.');emit('stale','ok');
+   ok=true;
+ }catch(e){failure=e;emit(stage,'fail',String(e?.code||e?.message||'Ошибка').slice(0,200));}
+ finally{
+   if(attempted){
+     try{
+       const r=await get();
+       if(!r){clean='not-created';emit('cleanup','ok','Запись не создана.');}
+       else if(isOurs(r)){
+         await commit(r.rev,true,{});const gone=await get();
+         assert(gone?.kind==='task'&&gone.deleted===true&&gone.rev===r.rev+1&&U.eq(gone.data,{}),'Очистка не подтверждена сервером.');
+         clean='tombstone';emit('cleanup','ok','Осталась пустая служебная отметка.');
+       }else{throw Error('Запись отличается от ожидаемой; не трогаем.');}
+     }catch(e){clean='unknown';emit('cleanup','fail',String(e?.code||e?.message||'Ошибка').slice(0,200));}
+   }else{emit('cleanup','skip','Запись не создавалась.');}
+ }
+ return {ok:ok&&clean==='tombstone',clean,docId,error:failure?String(failure.code||failure.message):null};
+}
+return {run};
+});
+</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const login=byId('login'),run=byId('run'),logout=byId('logout'),error=byId('error'),session=byId('session'),result=byId('result'),copy=byId('copy');
+let auth,db,busy=false,report='';
+const stages=['create','read','update','stale','cleanup'];
+function emit(name,state,msg=''){const el=byId(name);el.className=state;el.querySelector('.state').textContent=({ok:'✓',fail:'✕',skip:'—'})[state]||'○';el.querySelector('.detail').textContent=msg;}
+function buttons(){const user=auth?.currentUser;login.disabled=busy||!auth||!!user;run.disabled=busy||!user||user.isAnonymous;logout.disabled=busy||!user;session.textContent=user?'Google: подключено':auth?'Не выполнен вход':'Загрузка Firebase…';}
+function showError(e){const code=String(e?.code||e?.message||'Ошибка');error.textContent=code==='permission-denied'?'Доступ запрещён: проверь, опубликованы ли правила Firebase.':code.slice(0,200);}
+function load(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Не удалось загрузить Firebase SDK.'));document.head.appendChild(s);});}
+async function init(){
+ if(location.protocol!=='https:'||location.hostname!=='beetbx-pixel.github.io'||location.pathname!=='/umoora_nobrokeway/umoora-firebase-test.html'){
+ session.textContent='Страница запускается только по адресу UMOORA на GitHub Pages.';return;
+ }
+ try{for(const n of ['app','auth','firestore'])await load('https://www.gstatic.com/firebasejs/10.12.0/firebase-'+n+'-compat.js');
+ const app=firebase.initializeApp({
+  apiKey: "AIzaSyCO-m8tat9RHhKa5-dlWpanveElBtpfxco",
+  authDomain: "nobrokeway.firebaseapp.com",
+  projectId: "nobrokeway",
+  storageBucket: "nobrokeway.firebasestorage.app",
+  messagingSenderId: "577683713672",
+  appId: "1:577683713672:web:ca7e94188780db93b2393d"
+},'umoora-smoke');const a=app.auth();await a.setPersistence(firebase.auth.Auth.Persistence.NONE);db=app.firestore();auth=a;auth.onAuthStateChanged(buttons);buttons();}
+ catch(e){showError(e);session.textContent='Firebase не загружен.';}
+}
+login.onclick=async()=>{if(busy||!auth)return;busy=true;buttons();error.textContent='';try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());}catch(e){showError(e);}finally{busy=false;buttons();}};
+logout.onclick=async()=>{if(busy||!auth)return;busy=true;buttons();try{await auth.signOut();}catch(e){showError(e);}finally{busy=false;buttons();}};
+run.onclick=async()=>{if(busy||!auth?.currentUser)return;busy=true;buttons();error.textContent='';result.textContent='Идёт проверка…';copy.style.display='none';stages.forEach(n=>emit(n,''));const id='umoora_smoke_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');byId('id').textContent='ID: task_'+id;
+ try{const r=await UMOORASmoke.run({db,auth,serverTimestamp:()=>firebase.firestore.FieldValue.serverTimestamp(),id,emit});result.textContent=r.ok?'✓ Все пять проверок прошли. Firebase работает.':'Проверка не пройдена. Пришли результат в ChatGPT.';}
+ catch(e){showError(e);result.textContent='Проверка прервана.';}
+ finally{busy=false;buttons();report=[result.textContent,...stages.map(n=>byId(n).innerText),byId('id').textContent,error.textContent].join('\n');copy.style.display='block';}
+};
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(report);copy.textContent='Скопировано';}catch{copy.textContent='Сделай скриншот';}};
+window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();event.returnValue='';}});
+init();
+</script></body></html>
