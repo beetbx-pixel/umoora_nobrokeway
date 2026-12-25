@@ -1,0 +1,3090 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>UMOORA 2.0 — облачная версия</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+    --p1:#2563eb; --p2:#16a34a; --p3:#dc2626; --p4:#d97706; --p5:#7c3aed;
+    --shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.05);
+    --radius:14px;
+  }
+  [data-theme="dark"]{
+    --bg:#0b1220; --card:#131c2e; --text:#e2e8f0; --muted:#94a3b8; --border:#1e293b;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45;-webkit-font-smoothing:antialiased;padding-bottom:2rem}
+  .topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:.7rem 1rem;background:var(--card);border-bottom:1px solid var(--border);backdrop-filter:saturate(180%) blur(8px)}
+  .brand{font-weight:700;font-size:1rem;letter-spacing:-.01em}
+  .actions{display:flex;gap:.4rem;flex-wrap:wrap}
+  .icon-btn{background:transparent;border:1px solid var(--border);color:var(--text);width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:1rem;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
+  .icon-btn:hover{background:var(--bg)}
+  .tabs{position:sticky;top:57px;z-index:40;display:flex;gap:.25rem;overflow-x:auto;padding:.5rem .75rem;background:var(--bg);border-bottom:1px solid var(--border);scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{background:transparent;border:none;color:var(--muted);padding:.5rem .85rem;border-radius:999px;cursor:pointer;font-size:.9rem;font-weight:600;white-space:nowrap;transition:.15s}
+  .tab.active{background:var(--p1);color:#fff}
+  .container{max-width:820px;margin:0 auto;padding:1rem}
+  .panel{display:none}.panel.active{display:block;animation:fade .2s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.1rem;margin-bottom:1rem;border:1px solid var(--border)}
+  h3{margin:0 0 .7rem;font-size:1rem;letter-spacing:-.01em}
+  .muted{color:var(--muted);font-size:.9rem}.muted.small{font-size:.8rem}
+  .hero{background:linear-gradient(135deg,var(--p1),var(--p5));color:#fff;border:none}
+  .hero-label{opacity:.85;font-size:.85rem}
+  .hero-value{font-size:2.1rem;font-weight:800;letter-spacing:-.02em;margin:.15rem 0}
+  .hero-sub{opacity:.85;font-size:.85rem;margin-bottom:.7rem}
+  .hero .progress{background:rgba(255,255,255,.25)}
+  .hero .progress-fill{background:#fff!important}
+  .progress{height:9px;border-radius:6px;background:var(--border);overflow:hidden}
+  .progress-fill{height:100%;border-radius:6px;transition:width .35s ease}
+  .stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.6rem;margin-bottom:1rem}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:.85rem;text-align:center}
+  .stat-num{font-size:1.15rem;font-weight:800;letter-spacing:-.01em}
+  .stat-lbl{font-size:.75rem;color:var(--muted);margin-top:.15rem}
+  .alert{display:flex;gap:.8rem;align-items:center;border-left:4px solid var(--p4);background:#fffbeb}
+  [data-theme="dark"] .alert{background:#2a1f0a}
+  .alert-icon{font-size:1.4rem}
+  .alert-title{font-weight:700;font-size:.95rem}
+  .alert-sub{color:var(--muted);font-size:.85rem}
+  .alert.risk{border-left-color:var(--p3);background:#fef2f2}
+  [data-theme="dark"] .alert.risk{background:#2a0a0a}
+  .chart{width:100%;height:150px;display:block;margin-top:.6rem}
+  .debt{padding:.85rem 0;border-bottom:1px solid var(--border)}
+  .debt:last-child{border-bottom:none}
+  .debt-head{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}
+  .debt-name{font-weight:700}
+  .debt-amt{font-weight:700}
+  .debt-meta{display:flex;gap:.6rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin:.2rem 0 .4rem}
+  .chip{background:var(--bg);border:1px solid var(--border);padding:.1rem .5rem;border-radius:999px}
+  .debt.closed{opacity:.5}
+  .debt.closed .debt-name{text-decoration:line-through}
+  .row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+  .btn{border:none;border-radius:10px;padding:.55rem .9rem;cursor:pointer;font-size:.9rem;font-weight:600;transition:.15s;font-family:inherit}
+  .btn.primary{background:var(--p1);color:#fff}.btn.primary:hover{filter:brightness(1.08)}
+  .btn.success{background:var(--p2);color:#fff}
+  .btn.warn{background:var(--p4);color:#fff}
+  .btn.danger{background:var(--p3);color:#fff}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .btn.ghost:hover{background:var(--bg)}
+  .btn.sm{padding:.35rem .65rem;font-size:.8rem}
+  .cal-item{display:flex;gap:.8rem;align-items:center;padding:.7rem .85rem;border-radius:10px;margin-bottom:.5rem;border:1px solid var(--border);background:var(--bg)}
+  .cal-item.today{border-color:var(--p3);background:#fef2f2}
+  [data-theme="dark"] .cal-item.today{background:#2a0a0a}
+  .cal-date{min-width:52px;text-align:center;border-radius:8px;color:#fff;padding:.35rem 0;font-weight:700;line-height:1.1}
+  .cal-date .d{font-size:1.1rem}.cal-date .m{font-size:.7rem;opacity:.85}
+  .cal-body{flex:1}.cal-title{font-weight:600;font-size:.9rem}.cal-sub{font-size:.78rem;color:var(--muted)}
+  .c-statement{background:var(--p1)}.c-payment{background:var(--p4)}
+  .c-reminder{background:var(--p5)}.c-risk{background:linear-gradient(135deg,var(--p3),var(--p4))}
+  label{display:block;font-size:.8rem;color:var(--muted);margin:.55rem 0 .25rem;font-weight:600}
+  input,textarea,select{width:100%;padding:.6rem .75rem;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-family:inherit;font-size:.95rem}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--p1);outline-offset:-1px;border-color:var(--p1)}
+  textarea{min-height:80px;resize:vertical}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+  input[type=range]{padding:0}
+  .week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem;text-align:center;font-size:.72rem}
+  .week-cell{padding:.55rem .2rem;border-radius:8px;color:#fff;font-weight:600;line-height:1.25}
+  .day-barista{background:#334155}.day-standup{background:var(--p2)}.day-rest{background:var(--p1)}.day-neuro{background:var(--p5)}
+  .check{display:flex;align-items:center;gap:.55rem;padding:.4rem 0;font-size:.92rem;cursor:pointer}
+  .check input{width:auto;transform:scale(1.15)}
+  .note{padding:.8rem;border:1px solid var(--border);border-radius:10px;margin-bottom:.6rem;background:var(--bg)}
+  .note-title{font-weight:700;font-size:.95rem}
+  .note-meta{font-size:.75rem;color:var(--muted);margin-bottom:.35rem}
+  .note-text{font-size:.9rem;white-space:pre-wrap}
+  .tag{display:inline-block;background:var(--card);border:1px solid var(--border);padding:.1rem .45rem;border-radius:999px;font-size:.7rem;margin-right:.25rem;margin-top:.35rem;cursor:pointer}
+  .tag.active{background:var(--p1);color:#fff;border-color:var(--p1)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:100}
+  .modal.hidden{display:none}
+  .modal-card{background:var(--card);border-radius:16px;width:100%;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;max-height:90vh}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.1rem;border-bottom:1px solid var(--border)}
+  .modal-title{font-weight:700}
+  .modal-body{padding:1rem 1.1rem;overflow-y:auto;max-height:calc(90vh - 120px);}
+  #modalForm{display:flex;flex-direction:column;overflow:hidden;}
+  .modal-foot{display:flex;gap:.5rem;justify-content:flex-end;padding:.9rem 1.1rem;border-top:1px solid var(--border)}
+  .toast{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%) translateY(120%);background:#0f172a;color:#fff;padding:.7rem 1.1rem;border-radius:999px;font-size:.88rem;font-weight:600;z-index:200;transition:transform .3s ease;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:90vw}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast.err{background:var(--p3)}.toast.ok{background:var(--p2)}
+  .churn-box{background:var(--bg);border:1px dashed var(--p5);border-radius:10px;padding:.75rem;margin-top:.7rem}
+  .churn-schedule{display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:.4rem;margin-top:.5rem}
+  .churn-day{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:.4rem;text-align:center;font-size:.78rem}
+  .churn-day .d{font-weight:700;font-size:.9rem}
+  .churn-day .c{color:var(--p5);font-weight:700}
+  .churn-banner{background:var(--card);border-left:4px solid var(--p5);border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem;display:flex;gap:.7rem;align-items:center}
+  .drop-zone{border:2px dashed var(--p5);border-radius:12px;padding:1.5rem 1rem;text-align:center;background:var(--bg);cursor:pointer;transition:.15s;margin-bottom:.8rem}
+  .drop-zone:hover,.drop-zone.over{border-color:var(--p1);background:rgba(37,99,235,.05)}
+  .drop-zone .ico{font-size:2.2rem;margin-bottom:.3rem}
+  .drop-zone .t{font-weight:700}
+  .drop-zone .s{font-size:.8rem;color:var(--muted)}
+  .screen-card{display:flex;gap:.7rem;align-items:center;padding:.6rem;border:1px solid var(--border);border-radius:10px;margin-bottom:.5rem;background:var(--bg)}
+  .screen-thumb{width:60px;height:60px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid var(--border);background:var(--card)}
+  .screen-info{flex:1;min-width:0}
+  .screen-info .t{font-weight:700;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .screen-info .s{font-size:.75rem;color:var(--muted)}
+  .ocr-preview{background:var(--bg);border-radius:10px;padding:.7rem;margin-top:.7rem;max-height:260px;overflow-y:auto;font-family:ui-monospace,monospace;font-size:.8rem;white-space:pre-wrap;border:1px solid var(--border)}
+  .ocr-raw{color:var(--muted);font-size:.75rem}
+  .parsed-row{display:flex;gap:.5rem;align-items:center;padding:.55rem;border:1px solid var(--border);border-radius:10px;margin-bottom:.5rem;background:var(--card)}
+  .parsed-row select,.parsed-row input{padding:.35rem .5rem;font-size:.85rem}
+  .parsed-row .amt{width:110px;text-align:right;font-weight:700}
+  .balance-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.6rem}
+  .balance-card{padding:.7rem;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+  .balance-card .n{font-size:.78rem;color:var(--muted);margin-bottom:.2rem}
+  .balance-card .v{font-size:1.1rem;font-weight:800}
+  .balance-card .d{font-size:.7rem;color:var(--muted);margin-top:.2rem}
+  .spend-cat{display:inline-block;padding:.1rem .5rem;border-radius:999px;font-size:.7rem;font-weight:600}
+  .cat-food{background:#dcfce7;color:#166534}
+  .cat-transport{background:#dbeafe;color:#1e40af}
+  .cat-phone{background:#ede9fe;color:#5b21b6}
+  .cat-home{background:#fef3c7;color:#92400e}
+  .cat-standup{background:#fce7f3;color:#9d174d}
+  .cat-other{background:#e2e8f0;color:#334155}
+  [data-theme="dark"] .cat-food{background:#14532d;color:#86efac}
+  [data-theme="dark"] .cat-transport{background:#1e3a8a;color:#93c5fd}
+  [data-theme="dark"] .cat-phone{background:#4c1d95;color:#c4b5fd}
+  [data-theme="dark"] .cat-home{background:#78350f;color:#fcd34d}
+  [data-theme="dark"] .cat-standup{background:#831843;color:#f9a8d4}
+  [data-theme="dark"] .cat-other{background:#1e293b;color:#cbd5e1}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--p1);border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:.4rem}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (max-width:480px){.stats-grid{grid-template-columns:repeat(2,1fr)}.hero-value{font-size:1.7rem}}
+/* UMOORA 2.0 — presentation layer */
+:root{--bg:#edf0f3;--card:#fff;--surface:#f6f7f9;--text:#202630;--muted:#65707c;--border:#dfe3e8;--accent:#1c794c;--onaccent:white;--accentsoft:#e1f4e8;--p1:#24694b;--p2:#218154;--p3:#b84b41;--p4:#935b12;--p5:#7762ac;--radius:16px;--shadow:none}
+[data-theme=dark]{--bg:#0e1116;--surface:#151a22;--card:#191f28;--text:#f0f3f5;--muted:#9ba6b7;--border:#2a3441;--accent:#c5f58a;--onaccent:#17251a;--accentsoft:#283929;--p1:#4fb28b;--p2:#8ddba4;--p3:#ef8c81;--p4:#e3b46e;--p5:#ae9ce7;--shadow:none}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);padding:0 0 42px;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px}
+button,input,textarea,select{font:inherit}
+button{color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.topbar{height:76px;position:sticky;top:0;left:228px;margin-left:228px;z-index:45;padding:0 32px;background:var(--bg);border-bottom:1px solid var(--border);backdrop-filter:none}
+.topbar .brand{display:flex;align-items:center;font-size:15px;letter-spacing:0;font-weight:650;gap:12px}
+.topbar .brand small{font-size:12px;font-weight:500;color:var(--muted)}
+.actions{align-items:center;gap:8px;flex-wrap:nowrap}
+.icon-btn{height:38px;min-width:38px;width:auto;padding:0 10px;border-radius:10px;font-size:13px;font-weight:650;background:var(--surface)}
+a{color:var(--accent)}
+.sidebar{position:fixed;inset:0 auto 0 0;width:228px;z-index:46;border-right:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;padding:28px 16px 18px;overflow:auto}
+.sidebrand{display:flex;align-items:center;gap:11px;padding:0 12px 30px}
+.logo-dot{width:26px;height:26px;border:6px solid var(--accent);border-radius:8px 13px 13px 13px;transform:rotate(-12deg);flex-shrink:0}
+.wordmark{font-size:20px;font-weight:820;letter-spacing:2px;line-height:1}
+.wordmark small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.9px;font-weight:600;margin-top:8px}
+.tabs{position:static;display:flex;flex-direction:column;gap:3px;padding:0;background:transparent;border:0;overflow:visible}
+.navgroup{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.35px;padding:18px 12px 6px;font-weight:650;white-space:nowrap}
+.tab{border-radius:10px;display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:11px 12px;color:var(--muted);font-size:14px;font-weight:550;white-space:nowrap}
+.tab:hover{background:var(--card);color:var(--text)}
+.tab.active{background:var(--accentsoft);color:var(--accent);font-weight:680}
+.tab .nav-ico{font-size:15px;width:19px;text-align:center;line-height:1;font-family:system-ui;opacity:.95}
+.sidefoot{margin-top:auto;padding:24px 12px 4px;color:var(--muted);font-size:12px}
+.sidefoot b{display:block;color:var(--text);font-size:13px;font-weight:650;margin-bottom:4px}
+.container{margin:0 0 0 228px;padding:32px;max-width:none;min-width:0}
+.panel.active{max-width:1450px;margin:0 auto;animation:none}
+.card{padding:21px;border-radius:var(--radius);background:var(--card);border:1px solid var(--border);box-shadow:none;margin-bottom:16px;min-width:0}
+.card.hero{background:linear-gradient(135deg,#20352c,#1c3238);color:#eaf1ea;border:1px solid #375444}
+.btn{border-radius:9px;padding:10px 14px;font-weight:630;line-height:1.4;min-height:38px}
+.btn.primary,.btn.success{background:var(--accent);color:var(--onaccent)}
+.btn.warn{background:var(--p4);color:#16150f}
+.btn.danger{background:var(--p3);color:#201614}
+.btn.ghost{color:var(--text)}
+.btn.sm{min-height:31px;padding:6px 10px;font-size:12px}
+.stat,.note,.balance-card,.cal-item{border-radius:10px;background:var(--surface)}
+.card h3{font-size:16px;margin-bottom:16px}
+.stat{text-align:left;padding:16px}.stat-num{font-size:22px;font-weight:710}.stat-lbl{font-size:12px}
+label{font-size:12px}
+input,textarea,select{background:var(--surface);border-color:var(--border);color:var(--text);padding:10px 12px;border-radius:9px;min-width:0}
+.modal-card{max-width:560px;border:1px solid var(--border);border-radius:18px}
+.modal-head{font-size:17px}
+.modal-body{padding:20px}
+.toast{border:1px solid var(--border);max-width:95vw;text-align:center}
+.phead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 24px}
+.phead h1{font-size:30px;font-weight:730;line-height:1.1;margin:0 0 8px;letter-spacing:-1.3px}.phead p{color:var(--muted);margin:0;font-size:13px}
+.phead .btn{flex-shrink:0}
+.dashboard-top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.focus-card{background:linear-gradient(115deg,var(--card),var(--accentsoft));display:flex;flex-direction:column;gap:16px;position:relative;overflow:hidden}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.15px;color:var(--muted);font-weight:650}
+.focus-title{font-size:clamp(22px,2.4vw,36px);line-height:1.15;letter-spacing:-1px;margin:0;overflow-wrap:anywhere;max-width:100%}
+.focus-meta{font-size:13px;color:var(--muted)}
+.focus-desc{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.focus-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.assistant-card{display:flex;flex-direction:column;gap:13px}
+.assistant-title{display:flex;align-items:center;gap:12px}
+.assistant-title h2{margin:0;font-size:18px;letter-spacing:-.4px}
+.orbit{width:43px;height:43px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;background:var(--accentsoft)}
+.orbit::before{content:'';width:15px;height:15px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 15%,transparent),0 0 16px color-mix(in srgb,var(--accent) 30%,transparent)}
+.assistant-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:auto}
+.assistant-note{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
+.assistant-card textarea{min-height:100px;height:126px;resize:vertical;font-size:12px;line-height:1.5;padding:11px}
+.dashboard-bottom{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.section-label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 15px}
+.section-label h2{font-size:17px;letter-spacing:-.3px;margin:0}
+.section-label small{color:var(--muted)}
+.task-row{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-top:1px solid var(--border);min-width:0}
+.task-row:first-of-type{border-top:0}
+.task-main{flex:1;min-width:0}
+.task-title{font-size:14px;font-weight:630;overflow-wrap:anywhere}
+.task-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:5px}
+.task-next{font-size:12px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+.task-row .task-check{margin-top:1px;flex-shrink:0}
+.task-check{width:22px;height:22px;border:1px solid var(--muted);border-radius:7px;background:transparent;display:grid;place-items:center;font-size:14px;cursor:pointer}
+.task-check[aria-pressed=true]{color:var(--onaccent);background:var(--accent);border-color:var(--accent)}
+.task-row.is-done .task-title{text-decoration:line-through;color:var(--muted)}
+.task-btn{font-size:16px;line-height:1;border:1px solid var(--border);background:var(--surface);height:30px;width:30px;border-radius:8px;cursor:pointer;flex-shrink:0}
+.task-btn:hover{color:var(--accent);border-color:var(--accent)}
+.task-meta .urgent{color:var(--p3)}
+.module-link{width:100%;display:flex;align-items:center;gap:12px;padding:13px 0;border:0;border-bottom:1px solid var(--border);background:transparent;text-align:left;cursor:pointer}
+.module-link:last-child{border:0}.module-mark{width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--accent);font-size:14px}
+.module-link b{display:block;font-size:14px;font-weight:650}.module-link small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.module-link .arrow{color:var(--muted);margin-left:auto}
+.module-link:hover b{color:var(--accent)}
+.summary-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.summary-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px}
+.summary-item b{font-size:24px;line-height:1.15;display:block;font-weight:700;letter-spacing:-.6px}
+.summary-item span{display:block;font-size:11px;color:var(--muted);margin-top:5px}
+.progress-ring{height:4px;background:var(--border);border-radius:4px;margin-top:12px;overflow:hidden}.progress-ring div{height:100%;background:var(--accent)}
+.capture{display:flex;align-items:center;gap:9px;margin-bottom:16px;padding:11px;background:var(--card);border:1px solid var(--border);border-radius:13px}
+.capture input{flex:1;background:none;border:0;padding:8px;min-width:0}
+.capture select{width:auto;max-width:150px;padding:8px 10px;font-size:12px}
+.capture .btn{flex-shrink:0}
+.task-tools{display:flex;justify-content:space-between;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.task-tools select{width:auto;max-width:100%;padding:7px 10px;font-size:12px}
+.task-tools .muted{margin:0}
+.empty{padding:20px 4px;color:var(--muted);font-size:14px}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap}
+.preview-flag{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;white-space:nowrap}
+.preview-flag::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--p4)}
+.data-tools{display:flex;flex-wrap:wrap;gap:8px}
+.legacy-title{padding:0;margin:0 0 18px;font-size:22px;font-weight:730;letter-spacing:-.6px}
+#panel-finance .legacy-title{margin-top:14px}
+#panel-finance .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#panel-finance .hero-value{font-size:36px}
+#panel-finance .card,#panel-debts .card,#panel-income .card,#panel-standup .card,#panel-screens .card,#panel-calendar .card,#panel-notes .card{max-width:100%;overflow-wrap:anywhere}
+#panel-income .settings-preview{font-size:13px;color:var(--muted)}
+@media(max-width:1100px) and (min-width:801px){.sidebar{width:195px;padding:23px 10px}.topbar{margin-left:195px;left:195px;padding:0 20px}.container{margin-left:195px;padding:24px 20px}.dashboard-top,.dashboard-bottom{grid-template-columns:1fr}}
+@media(max-width:800px){.sidebar{position:sticky;top:0;width:100%;padding:0;background:var(--surface);border:0;border-bottom:1px solid var(--border);z-index:50;overflow:visible}.sidebrand{padding:13px 16px 6px}.wordmark{font-size:17px}.wordmark small{display:none}.logo-dot{width:20px;height:20px;border-width:5px}.sidefoot,.navgroup{display:none}.tabs{flex-direction:row;overflow-x:auto;gap:4px;padding:5px 12px 9px;scrollbar-width:none}.tab{width:auto;gap:7px;padding:9px 11px;font-size:13px}.nav-ico{display:none!important}.topbar{margin:0;left:0;position:static;height:48px;padding:0 14px;border:0}.topbar .brand{display:none}.actions{width:100%;justify-content:space-between}.icon-btn{height:32px;min-width:32px;font-size:12px;padding:0 8px}.container{margin:0;padding:14px 14px 20px}.dashboard-top,.dashboard-bottom{grid-template-columns:1fr;gap:0}.card{padding:16px;margin-bottom:12px}.phead{margin:7px 0 18px;align-items:center}.phead h1{font-size:26px}.phead .btn{padding:8px 10px;font-size:12px}.phead p{font-size:12px}.capture{flex-wrap:wrap;gap:6px;padding:8px}.capture input{flex:1 0 100%;width:100%;border-bottom:1px solid var(--border);border-radius:0}.capture select{flex:1;max-width:none}.focus-title{font-size:27px}.summary-row{gap:7px;margin-bottom:12px}.summary-item{padding:11px 9px}.summary-item b{font-size:20px}.summary-item span{font-size:11px}.week-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.debt-head{flex-wrap:wrap}.parsed-row{flex-wrap:wrap}.screen-card,.cal-item{flex-wrap:wrap}.task-row{gap:9px}.modal{padding:10px}.task-title{font-size:13px}#panel-finance .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+
+
+.db-blocker{position:fixed;inset:0;z-index:501;display:grid;place-items:center;background:var(--bg)}.db-blocker[hidden]{display:none}.db-blocker .card{text-align:center}.db-blocker .orbit{margin:auto}.db-blocker h2{font-size:18px}.preview-flag{white-space:normal;line-height:1.2;max-width:180px}.actions{min-width:0}button:disabled{opacity:.5;cursor:not-allowed}@media(max-width:480px){.preview-flag{font-size:10px;max-width:128px}.actions{gap:4px}}
+.cloud-gate{width:min(420px,calc(100vw - 32px));padding:24px}.cloud-gate p{overflow-wrap:anywhere;margin:12px 0 20px}.cloud-gate button{width:100%;margin-top:8px}.cloud-gate button[hidden]{display:none}#mode-flag[data-state=err]{color:#ff8585;border-color:#ff8585}#mode-flag[data-state=wait]{color:#cfad77}#mode-flag[data-state=ok]{color:var(--p1)}@media(max-width:500px){#cloudAccount{font-size:11px;padding:5px}#csvBtn{display:none}.topbar .brand small{display:none}}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+ <div class="sidebrand"><span class="logo-dot" aria-hidden="true"></span><div class="wordmark">UMOORA<small>ЛИЧНЫЙ ЦЕНТР</small></div></div>
+ <nav id="tabs" class="tabs" aria-label="Навигация"><div class="navgroup">Центр</div><button class="tab active" data-tab="today" aria-current="page"><span class="nav-ico" aria-hidden="true">⌂</span>Сегодня</button><div class="navgroup">Направления</div><button class="tab" data-tab="legal"><span class="nav-ico" aria-hidden="true">§</span>Юристы</button><button class="tab" data-tab="finance"><span class="nav-ico" aria-hidden="true">₽</span>Финансы</button><button class="tab" data-tab="work"><span class="nav-ico" aria-hidden="true">↗</span>Заработок</button><button class="tab" data-tab="standup"><span class="nav-ico" aria-hidden="true">♪</span>Стендап</button><button class="tab" data-tab="life"><span class="nav-ico" aria-hidden="true">◉</span>Личное</button><div class="navgroup">Учёт</div><button class="tab" data-tab="debts"><span class="nav-ico" aria-hidden="true">≡</span>Долги</button><button class="tab" data-tab="income"><span class="nav-ico" aria-hidden="true">＋</span>Доход и бюджет</button><button class="tab" data-tab="calendar"><span class="nav-ico" aria-hidden="true">▦</span>Календарь</button><button class="tab" data-tab="notes"><span class="nav-ico" aria-hidden="true">▤</span>Заметки</button><button class="tab" data-tab="screens"><span class="nav-ico" aria-hidden="true">▧</span>Скрины</button><button class="tab" data-tab="storage"><span class="nav-ico" aria-hidden="true">▣</span>Хранилище</button></nav>
+ <div class="sidefoot"><b>Облачная версия</b>Отдельная база · старый трекер без изменений.</div>
+</aside>
+<header class="topbar"><div class="brand">Личный центр <small> / UMOORA 2.0</small></div>
+ <div class="actions">
+  <span class="preview-flag" id="mode-flag" role="status">Загрузка базы…</span><button class="icon-btn" id="cloudAccount" onclick="uGo('storage')">Аккаунт</button>
+  <button class="icon-btn" id="themeBtn" title="Переключить тему" aria-label="Переключить тему">☀</button>
+  <button class="icon-btn" id="exportBtn" title="Экспорт JSON">JSON ↓</button>
+  <button class="icon-btn" id="csvBtn" title="Экспорт CSV">CSV ↓</button>
+ </div>
+</header>
+<main class="container">
+ <section class="panel active" id="panel-today"></section>
+ <section class="panel" id="panel-legal"></section>
+ <section class="panel" id="panel-finance"><div id="finance-tasks"></div><div id="panel-overview"></div></section>
+ <section class="panel" id="panel-work"></section>
+ <section class="panel" id="panel-standup"><div id="standup-tasks"></div><div id="legacy-standup"></div></section>
+ <section class="panel" id="panel-life"></section>
+ <section class="panel" id="panel-debts"><h1 class="legacy-title">Долги</h1><div id="legacy-debts"></div></section>
+ <section class="panel" id="panel-income"><h1 class="legacy-title">Доход и бюджет</h1><div id="legacy-income"></div></section>
+ <section class="panel" id="panel-calendar"><h1 class="legacy-title">Календарь</h1><div id="u-cal-tasks"></div><div id="legacy-calendar"></div></section>
+ <section class="panel" id="panel-notes"><h1 class="legacy-title">Заметки</h1><div id="legacy-notes"></div></section>
+ <section class="panel" id="panel-screens"><h1 class="legacy-title">Скриншоты</h1><p class="muted small">OCR и оригиналы файлов отключены для проверки изоляции профилей. Ручной учёт трат доступен.</p><div id="legacy-screens"></div></section>
+<section class="panel" id="panel-storage"></section></main><div id="db-blocker" class="db-blocker"><div class="card cloud-gate"><div class="orbit"></div><h2 id="cloud-heading">Подключение к UMOORA</h2><p id="cloud-message" class="muted" role="status">Загружаю Firebase…</p><button class="btn primary" id="cloud-login" onclick="uDBLogin()" hidden>Войти через Google</button><button class="btn primary" id="cloud-retry" onclick="uDBRefresh()" hidden>Повторить загрузку</button><button class="btn ghost" id="cloud-out" onclick="uDBLogout()" hidden>Выйти</button></div></div>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="modal-title" id="modalTitle"></div>
+      <button class="icon-btn" type="button" onclick="closeModal()">✕</button>
+    </div>
+    <form id="modalForm">
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="btn primary" id="modalSubmit">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* UMOORA v2 storage core. No network access by itself. */
+(function(root,factory){const v=factory();if(typeof module==='object'&&module.exports)module.exports=v;else root.UMOORAStore=v})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const clone=v=>JSON.parse(JSON.stringify(v));
+const clean=v=>clone(v);
+const eq=(a,b)=>{if(a===b)return true;if(typeof a!==typeof b||a===null||b===null||typeof a!=='object')return false;if(Array.isArray(a)!==Array.isArray(b))return false;const ka=Object.keys(a).sort(),kb=Object.keys(b).sort();return ka.length===kb.length&&ka.every((k,i)=>k===kb[i]&&eq(a[k],b[k]))};
+const groups=['legal','finance','work','standup','life'], priorities=['urgent','normal','low'], statuses=['open','waiting','done'];
+const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id);
+function validDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v}
+function task(t){
+ if(!t||!safeId(t.id)||!groups.includes(t.group)||typeof t.title!=='string'||!t.title.trim()||t.title.length>160||
+ typeof t.next!=='string'||t.next.length>1000||!priorities.includes(t.priority)||!statuses.includes(t.status)||!validDate(t.due)||typeof t.demo!=='boolean')throw Error('Некорректная задача.');
+ const stamp=v=>typeof v==='string'&&v.length<=64?v:'';
+ return {id:t.id,group:t.group,title:t.title.trim(),next:t.next,priority:t.priority,due:t.due,status:t.status,demo:t.demo,createdAt:stamp(t.createdAt),updatedAt:stamp(t.updatedAt)};
+}
+const arr=v=>Array.isArray(v)?v:[];
+function pack(state){
+ const o={};function put(id,kind,data){o[id]={kind,data:clean(data)}}
+ put('finance','finance',{debts:arr(state.debts),payments:arr(state.payments),reserve:state.reserve||{balance:0,log:[]},shifts:arr(state.shifts),balances:state.balances||{},spends:arr(state.spends),budget:state.budget||{},oneTime:arr(state.oneTime).filter(x=>x.type!=='standup'),cyclesFixed:!!state.cyclesFixed});
+ put('standup','standup',{standup:state.standup||{},jokes:arr(state.jokes),events:arr(state.oneTime).filter(x=>x.type==='standup')});
+ put('notes','notes',{notes:arr(state.notes)});
+ const p=state.settings||{};
+ // Explicit allow-list. No cloud tokens, webhook URLs, or embedded screenshots.
+ put('settings','settings',{theme:p.theme==='light'?'light':'dark',strategy:p.strategy==='snowball'?'snowball':'avalanche',maxLifeBudget:Number.isFinite(p.maxLifeBudget)?p.maxLifeBudget:40000,salaryDays:arr(p.salaryDays).filter(x=>Number.isInteger(x)&&x>=1&&x<=31),reminderLeadDays:Number.isFinite(p.reminderLeadDays)?p.reminderLeadDays:5});
+ for(const t of arr(state.lifeTasks)){const v=task(t),id='task_'+v.id;if(Object.hasOwn(o,id))throw Error('Повторяющийся ID задачи.');put(id,'task',v)}
+ return o;
+}
+function unpack(records,defaultState){
+ const s=clone(defaultState);s.lifeTasks=[];s.screens=[];
+ for(const r of records){if(r.deleted)continue;const d=clone(r.data);switch(r.kind){
+ case 'finance': for(const k of ['debts','payments','reserve','shifts','balances','spends','budget','cyclesFixed'])if(Object.hasOwn(d,k))s[k]=d[k];s.oneTime=arr(d.oneTime);break;
+ case 'standup':s.standup=d.standup;s.jokes=arr(d.jokes);break;
+ case 'notes':s.notes=arr(d.notes);break;
+ case 'settings':s.settings={...s.settings,...d};break;
+ case 'task':s.lifeTasks.push(task(d));break;
+ }}
+ const standup=records.find(r=>r.id==='standup'&&!r.deleted);if(standup)s.oneTime=arr(s.oneTime).concat(arr(standup.data.events));
+ delete s.fcmToken;delete s.settings.sheetsUrl;return s;
+}
+function activeMap(records){const out={};for(const r of records)if(!r.deleted)out[r.id]={kind:r.kind,data:clone(r.data)};return out}
+class Conflict extends Error{constructor(ids){super('Версия изменена в другом окне: '+ids.join(', '));this.name='Conflict';this.ids=ids}}
+function changes(old,next,records){
+ const versions=new Map(records.map(r=>[r.id,r]));
+ const result=[];
+ for(const id of new Set([...Object.keys(old),...Object.keys(next)])){
+   const a=old[id],b=next[id];if(eq(a,b))continue;
+   if(!a&&!b)continue;
+   result.push({id,expected:versions.get(id)?.rev||0,kind:(b||a).kind,deleted:!b,data:b?clone(b.data):{}});
+ }
+ return result;
+}
+function validateWrites(writes){
+ if(writes.length>100)throw Error('Слишком много изменений за один раз. Раздели на части.');
+ let bytes=0;
+ const set=new Set();
+ for(const w of writes){
+  if(set.has(w.id))throw Error('Повторяющаяся запись.');set.add(w.id);
+  if(!Number.isInteger(w.expected)||w.expected<0)throw Error('Некорректная версия.');
+  if(w.kind==='task'){if(!/^task_[A-Za-z0-9_-]{1,100}$/.test(w.id))throw Error('Некорректный ID.');if(!w.deleted&&'task_'+task(w.data).id!==w.id)throw Error('Несоответствие ID.')}
+  else if(!['finance','standup','notes','settings'].includes(w.kind)||w.id!==w.kind||w.deleted)throw Error('Некорректный раздел.');
+  const n=new TextEncoder().encode(JSON.stringify(w.data)).length;bytes+=n;
+  if(n>650000)throw Error('Запись слишком большая. Нужна разбивка раздела.');
+ }
+ if(bytes>4000000)throw Error('Слишком большой пакет данных.');
+}
+function newRecord(w){return {id:w.id,kind:w.kind,rev:w.expected+1,deleted:w.deleted,data:clone(w.data),updatedAt:new Date().toISOString()}}
+class MemoryDriver{
+ constructor(){this.profiles=new Map()}
+ async read(profile){return clone([...((this.profiles.get(profile)||new Map()).values())])}
+ async commit(profile,writes){
+  validateWrites(writes);const m=this.profiles.get(profile)||new Map();
+  const bad=writes.filter(w=>(m.get(w.id)?.rev||0)!==w.expected).map(w=>w.id);
+  if(bad.length)throw new Conflict(bad);
+  const out=writes.map(newRecord);for(const r of out)m.set(r.id,r);this.profiles.set(profile,m);return clone(out)
+ }
+}
+class IDBDriver{
+ constructor(name='umoora-stage2-records-v1'){this.name=name;this.promise=null}
+ async open(){
+  if(!this.promise)this.promise=new Promise((res,rej)=>{
+   const q=indexedDB.open(this.name,1);q.onupgradeneeded=()=>{const s=q.result.createObjectStore('docs',{keyPath:['profile','id']});s.createIndex('byProfile','profile')};
+   q.onerror=()=>rej(q.error||Error('Не открылась база'));q.onblocked=()=>rej(Error('База занята другой версией'));q.onsuccess=()=>{q.result.onversionchange=()=>{q.result.close();this.promise=null};res(q.result)}
+  }).catch(e=>{this.promise=null;throw e});
+  return this.promise
+ }
+ async read(profile){
+  const db=await this.open();return new Promise((res,rej)=>{
+   const tx=db.transaction('docs','readonly'),q=tx.objectStore('docs').index('byProfile').getAll(profile);
+   q.onerror=()=>rej(q.error);tx.onabort=()=>rej(tx.error||Error('Чтение прервано'));
+   q.onsuccess=()=>res(q.result.map(({profile,...r})=>r));
+  })
+ }
+ async commit(profile,writes){
+  validateWrites(writes);if(!writes.length)return [];
+  const db=await this.open();return new Promise((res,rej)=>{
+   const tx=db.transaction('docs','readwrite'),s=tx.objectStore('docs');let remain=writes.length,failure=null;const old=new Map();let result=[];
+   tx.oncomplete=()=>res(result);tx.onabort=()=>rej(failure||tx.error||Error('Запись прервана'));tx.onerror=()=>{};
+   for(const w of writes){const q=s.get([profile,w.id]);q.onerror=()=>{failure=q.error;tx.abort()};q.onsuccess=()=>{old.set(w.id,q.result);if(--remain)return;
+      const bad=writes.filter(x=>(old.get(x.id)?.rev||0)!==x.expected).map(x=>x.id);
+      if(bad.length){failure=new Conflict(bad);tx.abort();return}
+      result=writes.map(newRecord);for(const r of result)s.put({profile,...r});
+   }}
+  })
+ }
+}
+class Session{
+ constructor(driver,profile){this.driver=driver;this.profile=profile;this.records=[];this.view={};this.queue=Promise.resolve();this.error=null}
+ async load(){await this.queue.catch(()=>{});this.records=await this.driver.read(this.profile);this.view=activeMap(this.records);this.error=null;this.queue=Promise.resolve();return clone(this.records)}
+ save(desired){
+  const next=clone(desired);
+  const work=this.queue.then(async()=>{
+   if(this.error)throw this.error;
+   const writes=changes(this.view,next,this.records);validateWrites(writes);
+   const updated=writes.length?await this.driver.commit(this.profile,writes):[];
+   const byId=new Map(this.records.map(r=>[r.id,r]));for(const r of updated)byId.set(r.id,r);
+   this.records=[...byId.values()];this.view=next;return {count:updated.length,records:clone(this.records)}
+  });
+  this.queue=work.catch(e=>{this.error=e});
+  return work;
+ }
+}
+function importTasks(raw,existing){
+ let list;
+ if(raw&&raw.format==='umoora-v2-backup-v1'&&Array.isArray(raw.records))list=raw.records.filter(r=>r&&r.kind==='task'&&!r.deleted).map(r=>r.data);
+ else if(raw&&raw.previewFormat==='umoora-stage1-v1'&&Array.isArray(raw.lifeTasks))list=raw.lifeTasks;
+ else throw Error('Выбери JSON из UMOORA 1-го или 2-го этапа.');
+ if(list.length>1000)throw Error('Файл содержит слишком много задач.');
+ const ids=new Map(existing.map(t=>[t.id,t])),add=[],conflicts=[];let skipped=0;const seen=new Set();
+ for(const x of list){
+  const t=task({...x,updatedAt:x?.updatedAt||''});
+  if(seen.has(t.id))throw Error('В файле повторяется ID.');
+  seen.add(t.id);
+  if(t.demo){skipped++;continue}
+  const prev=ids.get(t.id);
+  if(prev){if(eq(task(prev),t))skipped++;else conflicts.push(t.title);continue}
+  add.push(t)
+ }
+ if(add.length>100)throw Error('За один импорт можно добавить до 100 задач.');
+ return {add,conflicts,skipped}
+}
+return {clone,eq,task,pack,unpack,activeMap,changes,validateWrites,newRecord,Conflict,MemoryDriver,IDBDriver,Session,importTasks};
+});
+
+/* ============================================================
+   STATE
+============================================================ */
+// Stage 2 uses versioned documents in a separate IndexedDB database.
+/* UMOORA control centre */
+const U_MODULES = [
+  {id:'legal',name:'Юристы',icon:'§',tab:'legal',skill:'umoora-legal',hint:'Сроки, документы и спор с компанией.'},
+  {id:'finance',name:'Финансы',icon:'₽',tab:'finance',skill:'umoora-finance',hint:'Долги, платежи, бюджет.'},
+  {id:'work',name:'Заработок',icon:'↗',tab:'work',skill:'umoora-income',hint:'Гипотезы, портфолио, поиск заказов.'},
+  {id:'standup',name:'Стендап',icon:'♪',tab:'standup',skill:'umoora-standup',hint:'Материал, подготовка и выступления.'},
+  {id:'life',name:'Личное',icon:'◉',tab:'life',skill:'jarvis',hint:'Личные дела и любые новые проблемы.'}
+];
+const U_PRI={urgent:'Высокий',normal:'Обычный',low:'Низкий'};
+const U_STATUS={open:'В работе',waiting:'Ожидание',done:'Готово'};
+let uSelected=null, uFilter={},uAssistMode='task';
+const uMod=id=>U_MODULES.find(m=>m.id===id)||U_MODULES[4];
+function uToday(){return ymd(new Date())}
+function uPlusDay(n){let d=new Date();d.setDate(d.getDate()+n);return ymd(d)}
+function uMakeId(){return 'task_'+(crypto.randomUUID?.()||Date.now().toString(36)+'_'+Math.random().toString(36).slice(2))}
+function uDemo(){
+  const examples=[
+    ['legal','Проверить список документов по договору','Отметить, какие документы есть и каких не хватает.','urgent',1],
+    ['finance','Сверить список кредиторов','Записать суммы из свежих выписок. Не менять платежи до проверки.','urgent',3],
+    ['work','Проверить идею заработка на монтаже','Найти несколько потенциальных заказчиков и понять их задачу.','normal',4],
+    ['standup','Подготовить одну шутку к проверке','Проговорить текст вслух и отметить лишние слова.','normal',5],
+    ['life','Собрать открытые личные вопросы','Записать каждый вопрос отдельной задачей.','low',7]
+  ];
+  return examples.map((a,i)=>({id:'demo_'+i,group:a[0],title:a[1],next:a[2],priority:a[3],due:uPlusDay(a[4]),status:'open',demo:true,createdAt:new Date().toISOString()}));
+}
+function uNormalizeTasks(rows){return (Array.isArray(rows)?rows:[]).filter(t=>t&&typeof t==='object'&&typeof t.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(t.id)&&typeof t.title==='string'&&t.title.trim()).map(t=>({
+  id:t.id,group:uMod(t.group).id,title:t.title.slice(0,160),next:typeof t.next==='string'?t.next.slice(0,1000):'',priority:Object.hasOwn(U_PRI,t.priority)?t.priority:'normal',due:/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')?t.due:'',status:Object.hasOwn(U_STATUS,t.status)?t.status:'open',demo:t.demo===true,createdAt:typeof t.createdAt==='string'?t.createdAt:'',updatedAt:typeof t.updatedAt==='string'?t.updatedAt:''
+}))}
+function uTasks(){return state.lifeTasks||[]}
+function uSort(rows){
+  const rank={urgent:0,normal:1,low:2};
+  return rows.slice().sort((a,b)=>{
+    const sa={open:0,waiting:1,done:2}[a.status],sb={open:0,waiting:1,done:2}[b.status];
+    if(sa!==sb)return sa-sb;
+    return (a.due||'9999-12-31').localeCompare(b.due||'9999-12-31') || rank[a.priority]-rank[b.priority] || a.id.localeCompare(b.id)
+  })
+}
+function uDue(t){
+  if(!t.due)return 'Без срока';
+  if(t.due===uToday())return 'Сегодня';
+  const d=new Date(t.due+'T12:00:00');
+  return (t.due<uToday()&&t.status!=='done'?'Просрочено · ':'')+d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+}
+function uPageHead(title,subtitle,button=''){return '<div class="phead"><div><h1>'+esc(title)+'</h1><p>'+esc(subtitle)+'</p></div>'+button+'</div>'}
+function uTaskHTML(t){
+ const urgent=t.due&&t.due<=uToday()&&t.status!=='done';
+ return '<div class="task-row '+(t.status==='done'?'is-done':'')+'">'+
+ '<button class="task-check" type="button" aria-label="'+(t.status==='done'?'Вернуть в работу':'Отметить готовым')+'" aria-pressed="'+(t.status==='done')+'" onclick="uToggle(\''+t.id+'\')">'+(t.status==='done'?'✓':'')+'</button>'+
+ '<div class="task-main"><div class="task-title">'+esc(t.title)+'</div><div class="task-meta"><span>'+esc(uMod(t.group).name)+'</span><span>·</span><span class="'+(urgent?'urgent':'')+'">'+esc(uDue(t))+'</span><span>·</span><span>'+esc(U_STATUS[t.status])+'</span>'+(t.demo?'<span>· Пример</span>':'')+'</div>'+
+ (t.next?'<div class="task-next">'+esc(t.next)+'</div>':'')+'</div>'+
+ '<button class="task-btn" title="Разобрать с Джарвисом" aria-label="Разобрать с Джарвисом" onclick="uSelect(\''+t.id+'\')">↗</button>'+
+ '<button class="task-btn" title="Изменить" aria-label="Изменить задачу" onclick="uEdit(\''+t.id+'\')">⋯</button></div>'
+}
+function uGroupOpts(g){return U_MODULES.map(m=>'<option value="'+m.id+'" '+(m.id===g?'selected':'')+'>'+m.name+'</option>').join('')}
+function uOpts(o,v){return Object.entries(o).map(([k,n])=>'<option value="'+k+'" '+(k===v?'selected':'')+'>'+n+'</option>').join('')}
+function uGuess(s){return /юрист|договор|банкрот|претензи|суд|жалоб/i.test(s)?'legal':/долг|кредит|плат[её]ж|расход|бюджет/i.test(s)?'finance':/стендап|шутк|панч|микрофон|выступлен/i.test(s)?'standup':/заработ|заказ|ролик|клиент|монтаж|нейро/i.test(s)?'work':'life'}
+function uAdd(title,group='auto',next='',due='',priority='normal',status='open'){
+ if(!uDBGuard())return false;
+ title=String(title||'').trim();if(!title)return false;
+ state.lifeTasks.push({id:uMakeId(),group:group==='auto'?uGuess(title):uMod(group).id,title:title.slice(0,160),next:String(next||'').slice(0,1000),due:due||'',priority,status,demo:false,createdAt:new Date().toISOString()});
+ saveState();uRenderControl();toast('Задача в списке · проверь статус сохранения');return true;
+}
+function uCapture(e,group='auto'){
+ e.preventDefault();const f=e.currentTarget,fields=new FormData(f);
+ const title=String(fields.get('title')||'').trim(),g=fields.get('group')||group;
+ if(title)uAdd(title,g);
+}
+function uToggle(id){if(!uDBGuard())return;const t=uTasks().find(x=>x.id===id);if(!t)return;t.status=t.status==='done'?'open':'done';t.updatedAt=new Date().toISOString();saveState();uRenderControl();toast(t.status==='done'?'Отмечено готовым':'Возвращено в работу')}
+function uEdit(id=null,group='life'){
+ if(!uDBGuard())return;
+ const old=id?uTasks().find(x=>x.id===id):null;
+ if(id&&!old)return;
+ const t=old||{title:'',next:'',group,priority:'normal',due:'',status:'open'};
+ openModal({title:old?'Изменить задачу':'Новая задача',body:
+  '<label>Название</label><input name="title" maxlength="160" required value="'+esc(t.title)+'">'+
+  '<div class="grid2"><div><label>Раздел</label><select name="group">'+uGroupOpts(t.group)+'</select></div><div><label>Статус</label><select name="status">'+uOpts(U_STATUS,t.status)+'</select></div></div>'+
+  '<label>Ближайший шаг / контекст</label><textarea name="next" maxlength="1000" placeholder="Что именно нужно сделать?">'+esc(t.next)+'</textarea>'+
+  '<div class="grid2"><div><label>Срок (необязательно)</label><input name="due" type="date" value="'+esc(t.due)+'"></div><div><label>Приоритет</label><select name="priority">'+uOpts(U_PRI,t.priority)+'</select></div></div>'+
+  (old?'<button class="btn danger sm" type="button" style="margin-top:16px" onclick="uDelete(\''+old.id+'\')">Удалить задачу</button>':''),
+  onSubmit:d=>{
+   if(!d.title.trim())return false;
+   if(old){Object.assign(old,{title:d.title.trim().slice(0,160),next:d.next.trim().slice(0,1000),group:uMod(d.group).id,priority:d.priority,due:d.due,status:d.status,updatedAt:new Date().toISOString()});saveState();uRenderControl();toast('Изменено · проверь статус')}
+   else uAdd(d.title,d.group,d.next,d.due,d.priority,d.status);
+  }});
+}
+function uDelete(id){
+ if(!uDBGuard())return;
+ if(!confirm('Удалить эту задачу?'))return;
+ state.lifeTasks=state.lifeTasks.filter(t=>t.id!==id);if(uSelected===id)uSelected=null;
+ saveState();closeModal();uRenderControl();toast('Убрано из списка · проверь статус')
+}
+function uGo(tab){
+ if(tab==='storage')uRenderDB();
+ const b=$$('.tab').find(b=>b.dataset.tab===tab);if(!b)return;
+ $$('.tab').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
+ $$('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+tab));
+ if(window.innerWidth<=800)b.scrollIntoView({block:'nearest',inline:'nearest'});
+ window.scrollTo({top:0,behavior:'instant'});
+}
+function uSelect(id){uSelected=id;uAssistMode='task';uRenderControl();uGo('today');setTimeout(()=>$('#u-assist')?.scrollIntoView({block:'nearest',behavior:'smooth'}),30)}
+function uBrief(){
+ const tasks=uSort(uTasks()),focus=tasks.find(t=>t.status==='open'),t=tasks.find(t=>t.id===uSelected)||focus;
+ if(uAssistMode==='summary'){
+ const lines=tasks.filter(x=>x.status!=='done').slice(0,12).map(x=>'- '+uMod(x.group).name+' / '+x.title+' / '+(x.due||'без срока')+' / '+U_STATUS[x.status]+(x.demo?' / пример':''));
+ return '@jarvis. Дата: '+uToday()+'. UMOORA, список задач. '+(lines.length?'\n'+lines.join('\n'):'Открытых задач нет.')+'\nВыдели до трёх действий, уточни пробелы, не считай пример реальным событием.';
+ }
+ if(!t)return '@jarvis. Помоги определить первый конкретный шаг; сначала уточни задачу.';
+ const m=uMod(t.group);
+ return '@'+m.skill+'. Дата: '+uToday()+'. Раздел: '+m.name+'\nЗадача: '+t.title+'\nСтатус: '+U_STATUS[t.status]+'\nСрок: '+(t.due||'не указан')+'\n'+(t.next?'Контекст / шаг: '+t.next+'\n':'')+(t.demo?'Демонстрационная задача, не подтверждённое событие.\n':'')+'Помоги выбрать ближайшее проверяемое действие. Не выдумывай факты.';
+}
+function uAssist(mode){uAssistMode=mode;const b=$('#u-brief');if(b)b.value=uBrief();const f=$('#u-brief-mode');if(f)f.value=mode;}
+async function uCopy(){
+ const b=$('#u-brief');if(!b)return;
+ const s=b.value;
+ try{await navigator.clipboard.writeText(s);toast('Скопировано');}
+ catch(e){b.focus();b.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}toast(ok?'Скопировано':'Выделил текст. Скопируй вручную.')}
+}
+function uClearExamples(){
+ if(!confirm('Удалить только демонстрационные задачи? Твои записи останутся.'))return;
+ state.lifeTasks=uTasks().filter(t=>!t.demo);uSelected=null;saveState();uRenderControl();toast('Примеры убраны')
+}
+function uGroupView(group){
+ const m=uMod(group),arr=uSort(uTasks().filter(x=>x.group===group)), filter=uFilter[group]||'all',
+ visible=arr.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
+ return '<div class="card"><div class="section-label"><h2>Задачи</h2><button class="btn ghost sm" onclick="uEdit(null,\''+group+'\')">+ Добавить</button></div>'+
+ '<div class="task-tools"><span class="muted small">'+arr.filter(t=>t.status!=='done').length+' открыто · '+arr.filter(t=>t.status==='done').length+' готово</span>'+
+ '<select aria-label="Фильтр задач" onchange="uFilter[\''+group+'\']=this.value;uRenderControl()">'+uOpts({all:'Все задачи',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},filter)+'</select></div>'+
+ (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">В этом списке пока ничего нет.</div>')+'</div>'
+}
+function uRenderControl(){
+ const sorted=uSort(uTasks()),active=sorted.filter(t=>t.status!=='done'),working=active.filter(t=>t.status==='open'),focus=working[0],done=sorted.filter(t=>t.status==='done').length,soon=active.filter(t=>t.due&&t.due<=uPlusDay(3)).length;
+ const todayLabel=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ $('#panel-today').innerHTML=uPageHead('Сегодня',todayLabel,'<button class="btn primary" onclick="uEdit()">+ Новая задача</button>')+
+ '<form class="capture" onsubmit="uCapture(event)"><input name="title" maxlength="160" aria-label="Быстрая запись" placeholder="Добавить задачу или вопрос…" required><select name="group" aria-label="Направление"><option value="auto">Автовыбор</option>'+uGroupOpts('')+'</select><button class="btn primary" type="submit">Добавить</button></form>'+
+ '<div class="summary-row"><div class="summary-item"><b>'+active.length+'</b><span>Открыто</span></div><div class="summary-item"><b>'+soon+'</b><span>Срок в ближайшие 3 дня</span></div><div class="summary-item"><b>'+done+'</b><span>Готово</span><div class="progress-ring"><div style="width:'+(sorted.length?Math.round(done/sorted.length*100):0)+'%"></div></div></div></div>'+
+ '<div class="dashboard-top"><div class="card focus-card"><div class="eyebrow">Следующий шаг'+(focus?' · '+esc(uMod(focus.group).name):'')+'</div>'+
+ '<h2 class="focus-title">'+esc(focus?.title||'Нет активных задач')+'</h2><div class="focus-meta">'+(focus?esc(uDue(focus)+' · '+U_PRI[focus.priority]+' приоритет'):'Добавь дело, чтобы начать.')+(focus?.demo?' · пример':'')+'</div>'+
+ '<p class="focus-desc">'+esc(focus?.next||(focus?'Открой задачу и укажи следующий шаг.':'Все задачи выполнены или ожидают ответа.'))+'</p>'+
+ '<div class="focus-actions">'+(focus?'<button class="btn primary" onclick="uToggle(\''+focus.id+'\')">Отметить готовым ✓</button><button class="btn ghost" onclick="uSelect(\''+focus.id+'\')">Разобрать ↗</button>':'<button class="btn primary" onclick="uEdit()">Добавить дело</button>')+'</div></div>'+
+ '<div id="u-assist" class="card assistant-card"><div class="assistant-title"><div class="orbit" aria-hidden="true"></div><div><h2>Джарвис</h2><span class="muted small">Передача запроса вручную</span></div></div>'+
+ '<select aria-label="Тип запроса" id="u-brief-mode" onchange="uAssist(this.value)">'+uOpts({task:'Разбор выбранной задачи',summary:'Сводка открытых дел'},uAssistMode)+'</select>'+
+ '<textarea id="u-brief" aria-label="Предпросмотр запроса">'+esc(uBrief())+'</textarea>'+
+ '<div class="assistant-actions"><button class="btn primary" onclick="uCopy()">Копировать</button><a class="btn ghost" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">ChatGPT ↗</a></div>'+
+ '<p class="assistant-note">Запрос можно изменить. Отправка и обновление трекера пока ручные.</p></div></div>'+
+ '<div class="dashboard-bottom"><div class="card"><div class="section-label"><h2>План действий</h2><small>Активные сначала</small></div>'+
+ (sorted.length?sorted.map(uTaskHTML).join(''):'<div class="empty">Добавь первую задачу.</div>')+'</div>'+
+ '<div class="card"><div class="section-label"><h2>Направления</h2><small>Открытые задачи</small></div>'+
+ U_MODULES.map(m=>{const open=active.filter(t=>t.group===m.id);return '<button class="module-link" onclick="uGo(\''+m.tab+'\')"><span class="module-mark">'+m.icon+'</span><span><b>'+m.name+'</b><small>'+open.length+' · '+esc(m.hint)+'</small></span><span class="arrow">→</span></button>'}).join('')+
+ (sorted.some(t=>t.demo)?'<button class="btn ghost sm" style="margin-top:14px" onclick="uClearExamples()">Убрать примеры</button>':'')+'</div></div>';
+ for(const g of ['legal','work','life']){
+ const m=uMod(g);$('#panel-'+g).innerHTML=uPageHead(m.name,m.hint,'<button class="btn primary" onclick="uEdit(null,\''+g+'\')">+ Новая задача</button>')+uGroupView(g);
+ }
+ $('#finance-tasks').innerHTML=uPageHead('Финансы','Облачный учёт и задачи.')+uGroupView('finance')+
+ '<div class="data-tools" style="margin-bottom:20px"><button class="btn ghost" onclick="uGo(\'debts\')">Реестр долгов →</button><button class="btn ghost" onclick="uGo(\'income\')">Доход и бюджет →</button></div>';
+ $('#standup-tasks').innerHTML=uPageHead('Стендап','Материал, выступления и следующие шаги.')+uGroupView('standup');
+ const scheduled=active.filter(t=>t.due);
+ $('#u-cal-tasks').innerHTML='<div class="card"><div class="section-label"><h2>Сроки задач</h2><small>'+scheduled.length+'</small></div>'+(scheduled.length?scheduled.map(uTaskHTML).join(''):'<div class="empty">Нет задач со сроками.</div>')+'</div>';
+}
+
+
+const DEFAULT_STATE = {
+  version: 6,
+  previewFormat: 'umoora-stage3-cloud-v1',
+  lifeTasks: null,
+  debts: [],
+  oneTime: [],
+  payments: [],
+  reserve: { balance: 0, log: [] },
+  shifts: [],
+  notes: [],
+  balances: {},
+  spends: [],
+  screens: [],
+  standup: { openMics: {}, materialMinutes: 0 },
+  budget: {
+    monthlyIncome: 0,
+    expenses: [
+      { id:'rent',      name:'Аренда',          amount:0 },
+      { id:'food',      name:'Еда',             amount:0 },
+      { id:'transport', name:'Транспорт',       amount:0 },
+      { id:'phone',     name:'Связь/подписки',  amount:0 },
+      { id:'home',      name:'Быт/прочее',      amount:0 },
+      { id:'standup',   name:'Стендап',         amount:0 },
+      { id:'cushion',   name:'Подушка',         amount:0 }
+    ]
+  },
+  settings: {
+    theme: 'dark',
+    strategy: 'avalanche',
+    maxLifeBudget: 40000,
+    salaryDays: [10, 20],
+    reminderLeadDays: 5
+  }
+};
+
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const UMOORA_CLOUD_CONFIG={
+  apiKey: "AIzaSyCO-m8tat9RHhKa5-dlWpanveElBtpfxco",
+  authDomain: "nobrokeway.firebaseapp.com",
+  projectId: "nobrokeway",
+  storageBucket: "nobrokeway.firebasestorage.app",
+  messagingSenderId: "577683713672",
+  appId: "1:577683713672:web:ca7e94188780db93b2393d"
+};
+/* Candidate Firebase adapter. Only start after deploying and testing rules on an isolated project.
+ * Uses Firebase v10+ compat Auth and Firestore. No keys, config or SDK load included. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./store.js'));else root.UMOORAFirestoreDriver=factory(root.UMOORAStore)})(typeof globalThis!=='undefined'?globalThis:this,function(U){
+'use strict';
+return class FirestoreDriver{
+ constructor({db,auth,serverTimestamp,verifiedRules=false}){
+  if(verifiedRules!==true)throw Error('Сначала проверь правила на тестовом проекте.');
+  this.db=db;this.auth=auth;this.serverTimestamp=serverTimestamp;
+ }
+ owner(uid){if(typeof uid!=='string'||!uid||uid.includes('/')||this.auth.currentUser?.uid!==uid||this.auth.currentUser?.isAnonymous)throw Error('Нет доступа к профилю.');return uid}
+ ref(uid,id){return this.db.collection('users').doc(this.owner(uid)).collection('umoora_v2_docs').doc(id)}
+ async read(uid){
+  this.owner(uid);
+  const snap=await this.db.collection('users').doc(uid).collection('umoora_v2_docs').get({source:'server'});
+  this.owner(uid);return snap.docs.map(d=>({...d.data(),id:d.id}))
+ }
+ async commit(uid,writes){
+  this.owner(uid);U.validateWrites(writes);
+  if(writes.some(w=>w.kind==='task'&&!w.deleted&&w.data.demo))throw Error('Демонстрационные задачи нельзя переносить в облако.');
+  if(!writes.length)return [];
+  const refs=writes.map(w=>this.ref(uid,w.id));
+  const result=await this.db.runTransaction(async tx=>{
+   this.owner(uid);
+   const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+   this.owner(uid);
+   const bad=writes.filter((w,i)=>(snaps[i].exists?snaps[i].data().rev:0)!==w.expected).map(w=>w.id);
+   if(bad.length)throw new U.Conflict(bad);
+   const out=writes.map(U.newRecord);
+   out.forEach((r,i)=>{const {id,...rest}=r;tx.set(refs[i],{...rest,updatedAt:this.serverTimestamp()})});
+   return out;
+  });
+  this.owner(uid);return result;
+ }
+}
+});
+
+/* UMOORA cloud preview. Separate from legacy /users/{uid} and all demo profiles. */
+let uDBDriver=null,uDBSession=null,uDBProfile=null,uDBPending=0,uDBBusy=true,uDBOther=false,uDBError='',uDBLast='',uDBChangeCount=0;
+let uDBAuth=null,uDBFirestore=null,uDBAccount=null,uDBEpoch=0,uDBSignBusy=false,uDBBootError='';
+const uDBName=()=>uDBAccount?'Google · облако':'Без входа';
+function uDBBlank(){const s=structuredClone(DEFAULT_STATE);s.lifeTasks=[];s.screens=[];s.cyclesFixed=true;return migrate(s)}
+function uDBLabel(){return uDBBusy?'Загрузка…':!uDBSession?'Нет подключения':uDBError?'Не сохранено':uDBPending?'Сохранение…':!navigator.onLine?'Нет сети':uDBOther?'Есть изменения · обнови':'Сохранено в Firebase'}
+function uDBOwn(){return !!(uDBSession&&uDBProfile&&uDBAuth?.currentUser?.uid===uDBProfile&&!uDBAuth.currentUser.isAnonymous)}
+function uDBStatus(){
+ const flag=document.getElementById('mode-flag');if(flag){flag.textContent=uDBLabel();flag.dataset.state=uDBError?'err':uDBPending||uDBBusy||!navigator.onLine?'wait':'ok';}
+ const top=document.getElementById('cloudAccount');if(top){top.textContent=uDBAccount?'Аккаунт':'Войти';top.disabled=uDBSignBusy;}
+ const p=document.getElementById('panel-storage');if(p?.classList.contains('active'))uRenderDB();
+ const b=document.getElementById('db-blocker');if(!b)return;
+ b.hidden=!!(uDBOwn()&&!uDBBusy);
+ for(const el of document.querySelectorAll('main, .sidebar, .topbar'))el.inert=!b.hidden;
+ if(!b.hidden){
+  document.getElementById('cloud-heading').textContent=uDBBusy?'Подключение к UMOORA':uDBAccount?'Не удалось загрузить базу':'Твой личный центр';
+  document.getElementById('cloud-message').textContent=uDBBootError||(!uDBBusy&&!uDBAccount?'Войди через Google. Данные хранятся отдельно от старого трекера.':uDBError||'Подключаем облако…');
+  const login=document.getElementById('cloud-login'),retry=document.getElementById('cloud-retry'),out=document.getElementById('cloud-out');
+  login.hidden=!!uDBAccount||!uDBAuth;login.disabled=uDBBusy||uDBSignBusy;
+  retry.hidden=!uDBAccount||uDBBusy;retry.disabled=uDBSignBusy;
+  out.hidden=!uDBAccount||uDBBusy;out.disabled=uDBSignBusy;
+ }
+}
+function uDBNotify(){if(syncChannel&&uDBOwn())syncChannel.postMessage({type:'changed',profile:uDBProfile})}
+function uDBGuard(){if(!uDBOwn()||uDBBusy){toast('Сначала войди в аккаунт','err');return false}if(uDBError){toast('Черновик не сохранён. Открой «Хранилище».','err');return false}return true}
+function saveState(){
+ if(!uDBOwn()||uDBBusy){uDBStatus();return}
+ if(uDBError){uDBStatus();return}
+ if(!navigator.onLine){uDBError='Нет сети. Изменения остались только в этой вкладке.';uDBStatus();return}
+ const session=uDBSession;let desired;
+ try{desired=UMOORAStore.pack(state);if(state.lifeTasks.some(t=>t.demo))throw Error('Примеры запрещены в облаке.')}catch(e){uDBError=e.message;uDBStatus();return}
+ uDBPending++;uDBStatus();
+ session.save(desired).then(result=>{
+  if(uDBSession!==session||!uDBOwn())return;
+  if(result.count){uDBLast=new Date().toLocaleTimeString('ru-RU');uDBChangeCount=result.count;uDBNotify()}
+ }).catch(e=>{if(uDBSession===session&&uDBOwn()){uDBError=e.message||'Ошибка Firebase';toast('Не сохранено. Открой «Хранилище».','err')}}).finally(()=>{
+  if(uDBSession===session){uDBPending=Math.max(0,uDBPending-1);uDBStatus()}
+ })
+}
+function uDBReset(){
+ uDBEpoch++;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
+ modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';state=uDBBlank();uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
+ applyTheme(state.settings.theme,false);renderAll();uGo('today');
+}
+async function uDBLoad(uid,refresh=false){
+ if(!uid||uid!==uDBAuth?.currentUser?.uid||uDBAuth.currentUser.isAnonymous)return;
+ if(refresh&&(uDBPending||uDBBusy))return;
+ if(refresh&&uDBSession&&uDBError&&!confirm('Несохранённые изменения пропадут после успешной загрузки. Сначала скачай JSON черновика. Продолжить?'))return;
+ const epoch=++uDBEpoch;uDBBusy=true;uDBStatus();
+ try{
+  const sess=new UMOORAStore.Session(uDBDriver,uid);
+  const docs=await sess.load();
+  if(epoch!==uDBEpoch||uid!==uDBAuth.currentUser?.uid)return;
+  // Validate all task records and reject incompatible sections rather than silently overwrite them.
+  for(const d of docs){
+   if(!Number.isInteger(d.rev)||d.rev<1||typeof d.deleted!=='boolean'||!d.data||typeof d.data!=='object')throw Error('Неизвестный формат записи.');
+   if(d.kind==='task'){if(!/^task_[A-Za-z0-9_-]{1,100}$/.test(d.id)||(!d.deleted&&(d.data.demo!==false||'task_'+UMOORAStore.task(d.data).id!==d.id)))throw Error('Неверная облачная задача.');}
+   else if(!['finance','standup','notes','settings'].includes(d.kind)||d.kind!==d.id||d.deleted)throw Error('Неизвестный раздел базы.');
+  }
+  const fresh=migrate(UMOORAStore.unpack(docs,uDBBlank()));
+  // No cloud writes on sign-in or refresh. Default values are the baseline.
+  sess.view=UMOORAStore.pack(fresh);
+  modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';
+  uDBSession=sess;uDBProfile=uid;state=fresh;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
+  uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
+  applyTheme(state.settings.theme||'dark',false);renderAll();
+ }catch(e){if(epoch===uDBEpoch){uDBError='Загрузка не удалась: '+(e.message||'ошибка Firebase');if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
+ finally{if(epoch===uDBEpoch){uDBBusy=false;uDBStatus()}}
+}
+function uDBRefresh(){const uid=uDBAuth?.currentUser?.uid;if(uid)uDBLoad(uid,true)}
+async function uDBChanged(user){
+ const account=user&&!user.isAnonymous?user:null;
+ if(account&&uDBAccount?.uid===account.uid&&uDBSession)return;
+ uDBBusy=true;uDBAccount=account;uDBReset();uDBStatus();
+ if(!account){uDBBusy=false;uDBStatus();return}
+ await uDBLoad(account.uid);
+}
+function uDBLoadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Не удалось загрузить Firebase SDK. Обнови страницу.'));document.head.appendChild(s)})}
+async function uDBInit(){
+ uDBBusy=true;uDBStatus();
+ if(location.protocol!=='https:'||location.hostname!=='beetbx-pixel.github.io'||location.pathname!=='/umoora_nobrokeway/umoora-v2-cloud.html'){uDBBootError='Открой версию на GitHub Pages по адресу /umoora_nobrokeway/umoora-v2-cloud.html.';uDBBusy=false;uDBStatus();return}
+ try{
+  for(const n of ['app','auth','firestore'])await uDBLoadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-'+n+'-compat.js');
+  const app=firebase.initializeApp(UMOORA_CLOUD_CONFIG,'umoora-v2-cloud');
+  const auth=app.auth();await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+  uDBAuth=auth;uDBFirestore=app.firestore();uDBDriver=new UMOORAFirestoreDriver({db:uDBFirestore,auth,serverTimestamp:()=>firebase.firestore.FieldValue.serverTimestamp(),verifiedRules:true});
+  auth.onAuthStateChanged(uDBChanged,e=>{uDBBusy=false;uDBAccount=null;uDBReset();uDBBootError=e.code||'Ошибка авторизации';uDBStatus()});
+ }catch(e){uDBBusy=false;uDBBootError=e.code||e.message;uDBStatus()}
+}
+async function uDBLogin(){
+ if(!uDBAuth||uDBSignBusy||uDBBusy||uDBAccount)return;
+ uDBSignBusy=true;uDBBootError='';uDBStatus();
+ try{await uDBAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}
+ catch(e){uDBBootError=e.code||e.message}
+ finally{uDBSignBusy=false;uDBStatus()}
+}
+async function uDBLogout(){
+ if(!uDBAuth||uDBSignBusy||uDBBusy)return;
+ if(uDBPending){toast('Дождись сохранения','err');return}
+ if(uDBSession&&uDBError&&!confirm('Черновик не сохранён и будет потерян при выходе. Сначала скачай JSON. Всё равно выйти?'))return;
+ uDBSignBusy=true;uDBStatus();
+ try{await uDBAuth.signOut();if(!uDBAuth.currentUser&&uDBAccount)await uDBChanged(null)}
+ catch(e){toast('Выход не выполнен: '+(e.code||e.message),'err')}
+ finally{uDBSignBusy=false;uDBStatus()}
+}
+function uDBExport(){
+ if(!uDBOwn())return;
+ try{
+  const packed=UMOORAStore.pack(state);const records=Object.entries(packed).map(([id,row])=>({id,kind:row.kind,deleted:false,data:row.data}));
+  const blob=new Blob([JSON.stringify({format:'umoora-v2-backup-v1',exportedAt:new Date().toISOString(),draft:!!uDBError||!!uDBPending,records},null,2)],{type:'application/json'});
+  const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='UMOORA-'+(uDBError?'draft-':'')+uToday()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('JSON экспортирован');
+ }catch(e){toast('Ошибка экспорта: '+e.message,'err')}
+}
+function uRenderDB(){
+ const p=document.getElementById('panel-storage');if(!p)return;
+ const records=uDBSession?.records||[],live=records.filter(r=>!r.deleted),dead=records.filter(r=>r.deleted).length;
+ p.innerHTML=uPageHead('Хранилище','Firebase · отдельная коллекция UMOORA 2.0')+
+ '<div class="card"><div class="section-label"><h2>Аккаунт</h2><small>Google</small></div><p class="muted small">'+esc(uDBAccount?.email||'Вход не выполнен')+'</p>'+
+ '<div class="data-tools"><button class="btn ghost" '+(uDBBusy||uDBPending||uDBSignBusy?'disabled':'')+' onclick="uDBLogout()">Выйти</button><button class="btn ghost" '+(uDBBusy||uDBPending?'disabled':'')+' onclick="uDBRefresh()">Обновить из облака</button></div></div>'+
+ '<div class="dashboard-top"><div class="card"><div class="section-label"><h2>Синхронизация</h2><small>Firestore</small></div><div class="summary-row"><div class="summary-item"><b>'+live.length+'</b><span>Записей</span></div><div class="summary-item"><b>'+dead+'</b><span>Пустых отметок</span></div><div class="summary-item"><b>'+uDBPending+'</b><span>В очереди</span></div></div>'+
+ '<div style="font-weight:650;font-size:15px">'+esc(uDBLabel())+'</div><p class="muted small">'+(uDBLast?'Последняя запись '+esc(uDBLast)+'. ':'')+'Нет автоматической перезаписи чужой версии. Для изменений с другого устройства обнови из облака.</p>'+
+ (uDBError?'<p role="alert" style="color:var(--p3)">'+esc(uDBError)+'<br>Экспортируй черновик перед обновлением. Сохранение остановлено.</p>':'')+'</div>'+
+ '<div class="card"><div class="section-label"><h2>Резервная копия</h2></div><p class="muted small">JSON сохраняет задачи и записи. Не включает токены, вебхуки, исходные файлы. Импорт добавляет только новые задачи.</p>'+
+ '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"></div></div></div>'+
+ '<div class="card"><div class="section-label"><h2>Версии записей</h2><small>Одна версия на документ</small></div>'+
+ (live.length?live.slice(0,30).map(r=>'<div class="task-row"><div class="task-main"><div class="task-title">'+esc(r.kind==='task'?r.data.title:({finance:'Финансы',standup:'Стендап',notes:'Заметки',settings:'Настройки'}[r.kind]||r.kind))+'</div></div><span class="chip">v'+r.rev+'</span></div>').join(''):'<p class="muted small">Новых записей пока нет.</p>')+
+ (live.length>30?'<p class="muted small">Показано 30 записей.</p>':'')+'</div>'+
+ '<div class="card"><h3>Отдельная версия</h3><div class="muted small">Старый трекер не читается и не меняется. Старт с пустой базы; автоматическая миграция, файлы и push-уведомления пока выключены. Первую проверку проведи на вымышленных записях.</div></div>';
+}
+window.addEventListener('online',uDBStatus);window.addEventListener('offline',uDBStatus);
+window.addEventListener('beforeunload',e=>{if(uDBOwn()&&(uDBPending||uDBError)){e.preventDefault();e.returnValue='';}});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+
+async function uDBFile(input){
+ const f=input.files?.[0];input.value='';if(!f)return;
+ if(f.size>4000000){toast('Файл слишком большой','err');return}
+ if(!uDBGuard()){toast('Сначала устрани ошибку хранения','err');return}
+ const profile=uDBProfile,session=uDBSession;
+ try{
+  const raw=JSON.parse(await f.text());
+  if(profile!==uDBProfile||session!==uDBSession)return;
+  const plan=UMOORAStore.importTasks(raw,uTasks());
+  openModal({title:'Импорт задач',body:'<p class="muted small">Импорт добавляет только новые задачи в этот профиль. Примеры, дубли и конфликтующие ID не перезаписываются.</p>'+
+    '<div class="summary-row"><div class="summary-item"><b>'+plan.add.length+'</b><span>Добавить</span></div><div class="summary-item"><b>'+plan.skipped+'</b><span>Пропустить</span></div><div class="summary-item"><b>'+plan.conflicts.length+'</b><span>Конфликты</span></div></div>'+
+    (plan.add.length?'<div style="max-height:180px;overflow:auto">'+plan.add.map(t=>'<div class="task-row"><span>'+esc(t.title)+'</span></div>').join('')+'</div>':'<p class="muted small">Новых записей нет.</p>')+
+    (plan.conflicts.length?'<p class="muted small">Не изменятся: '+plan.conflicts.map(esc).join(', ')+'</p>':''),
+    submitText:'Добавить '+plan.add.length,
+    onSubmit:()=>{
+     if(profile!==uDBProfile||session!==uDBSession||uDBError){toast('Профиль изменился','err');return false}
+     const fresh=UMOORAStore.importTasks(raw,uTasks());
+     if(!UMOORAStore.eq(plan,fresh)){toast('Данные изменились. Открой импорт заново.','err');return}
+     if(fresh.add.length){state.lifeTasks.push(...fresh.add);saveState();renderAll()}else toast('Нет новых задач');
+    }});
+ }catch(e){toast('Импорт отклонён: '+e.message,'err')}
+}
+let state = uDBBlank(false);
+let notesQuery = '';
+let notesTag = '';
+
+/* ============================================================
+   FIREBASE
+============================================================ */
+// Live integrations are deliberately disabled in this preview.
+function sendToSheets(){}
+async function uOCR(){throw new Error('OCR отключён при проверке профилей')}
+function migrate(s){
+  const d = structuredClone(DEFAULT_STATE);
+  const out = { ...d, ...s };
+  out.lifeTasks = s.lifeTasks == null ? uDemo() : uNormalizeTasks(s.lifeTasks);
+  delete out.fcmToken;
+  out.screens=[];
+  out.budget   = { ...d.budget,   ...(s.budget   || {}) };
+  out.settings = { ...d.settings, ...(s.settings || {}) };
+  delete out.settings.sheetsUrl;
+  out.standup  = { ...d.standup,  ...(s.standup  || {}) };
+  ['debts','payments','shifts','notes','oneTime','spends','screens'].forEach(k=>{ if(!Array.isArray(out[k])) out[k] = d[k] || []; });
+  if(typeof out.balances !== 'object' || !out.balances) out.balances = {};
+  if(!out.reserve || typeof out.reserve !== 'object') out.reserve = { balance: 0, log: [] };
+  if(!Array.isArray(out.reserve.log)) out.reserve.log = [];
+
+  out.version = 6;
+
+  ['cc400','cc255'].forEach(id=>{
+    const dd = out.debts.find(x=>x.id===id);
+    if(dd && !dd.churn) dd.churn = { enabled:true, coveredAmount:0, rounds:[], cycleStart:null, avgRound:50000 };
+  });
+  // раньше даты оплаченных сроков сохранялись на день раньше (из-за часового пояса)
+  if(!out.cyclesFixed){
+    out.debts.forEach(dd=>{
+      const fix = c => {
+        if(!c || !dd.dueDay) return c;
+        const [y,m,day] = c.split('-').map(Number);
+        const next = new Date(y, m-1, day+1);
+        const due = Math.min(dd.dueDay, new Date(next.getFullYear(), next.getMonth()+1, 0).getDate());
+        return next.getDate() === due ? ymd(next) : c;
+      };
+      if(dd.paidCycles) dd.paidCycles = dd.paidCycles.map(fix);
+      (out.payments||[]).filter(p=>p.debtId===dd.id && p.paidCycle).forEach(p=>p.paidCycle = fix(p.paidCycle));
+    });
+    out.cyclesFixed = true;
+  }
+  return out;
+}
+
+let syncChannel=null;
+if('BroadcastChannel' in window){
+  syncChannel=new BroadcastChannel('umoora_v2_cloud_records_notice');
+  syncChannel.onmessage=e=>{if(uDBOwn()&&e.data?.type==='changed'&&e.data.profile===uDBProfile){uDBOther=true;uDBStatus()}};
+}
+/* ============================================================
+   INDEXEDDB для скринов
+============================================================ */
+const IDB_NAME = 'umoora_stage2_preview_images';
+const IDB_STORE = 'screens';
+
+function idbOpen(){
+  return new Promise((res, rej)=>{
+    const req = indexedDB.open(IDB_NAME+'_'+uDBProfile, 1);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(IDB_STORE)){
+        db.createObjectStore(IDB_STORE, { keyPath:'id' });
+      }
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+async function idbPut(rec){
+  const db = await idbOpen();
+  return new Promise((res, rej)=>{
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(rec);
+    tx.oncomplete = () => res(rec.id);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(id){
+  const db = await idbOpen();
+  return new Promise((res, rej)=>{
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const req = tx.objectStore(IDB_STORE).get(id);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+async function idbDelete(id){
+  const db = await idbOpen();
+  return new Promise((res, rej)=>{
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(id);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+/* ============================================================
+   OCR PARSER
+============================================================ */
+function parseOCRText(text){
+  const result = { balances: [], spends: [] };
+  if(!text) return result;
+
+  // --- 1. ПАРСИНГ БАЛАНСОВ (построчно) ---
+  const lines = text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  const balanceRx = /(?:доступно|баланс|остаток|итого|к оплате|платинум)[^\d]{0,20}([\d\s]{3,15}[.,]?\d{0,2})\s*(?:₽|руб|р\.?|Р|P)/i;
+  const rawAmountRx = /^([\d\s]{3,15}[.,]\d{2})\s*(?:₽|руб|р\.?|Р|P)$/i;
+
+  for(const line of lines){
+    let bm = line.match(balanceRx);
+    if(!bm && line.length < 20){
+      const rm = line.match(rawAmountRx);
+      if(rm) bm = rm;
+    }
+    if(bm){
+      const amount = parseFloat(bm[1].replace(/\s/g,'').replace(',','.'));
+      if(!isNaN(amount) && amount > 100){
+        const lower = line.toLowerCase();
+        let matched = null;
+        
+        // Ищем последние 4 цифры карты
+        for(const d of state.debts){
+          if(d.last4 && Array.isArray(d.last4)){
+            if(d.last4.some(num => lower.includes(num))){
+              matched = d.id;
+              break;
+            }
+          }
+        }
+        result.balances.push({ cardName: line, amount, matchedDebtId: matched });
+      }
+    }
+  }
+
+  // --- 2. ПАРСИНГ ТРАТ (сплошной текст) ---
+  const flatText = text.replace(/\n/g, ' ');
+  const txRx = /([+−-])\s*([\d\s]{2,12}[.,]?\d{0,2})\s*(?:₽|руб|р\.?|Р|P)/gi;
+  let tm;
+  while ((tm = txRx.exec(flatText)) !== null) {
+    const sign = tm[1];
+    const amountVal = tm[2].replace(/\s/g,'').replace(',','.');
+    let amount = parseFloat(amountVal);
+    if (isNaN(amount) || amount < 1) continue;
+
+    if (sign === '-' || sign === '−') amount = -amount;
+
+    const startIdx = Math.max(0, tm.index - 25);
+    let context = flatText.substring(startIdx, tm.index).trim();
+    
+    let merchant = context.split(' ').filter(Boolean).slice(-2).join(' ');
+    if(!merchant || merchant.length < 2) merchant = 'Операция';
+
+    const isOzon = /ozon|озон/i.test(merchant);
+    const isWb = /wildberries|вайлдберриз|вайлдберрис|вб|\bwb\b/i.test(merchant);
+    
+    result.spends.push({
+      amount,
+      merchant,
+      category: guessCategory(merchant),
+      churnTool: isOzon ? 'ozon' : (isWb ? 'wb' : null)
+    });
+  }
+
+  return result;
+}
+
+function guessCategory(text){
+  const t = text.toLowerCase();
+  if(/пятёроч|магнит|перекрёст|лента|вкусвилл|ашан|еда|кафе|кофе|ресторан|kfc|burger|mcd/i.test(t)) return 'food';
+  if(/метро|автобус|такси|яндекс.?go|транспорт|бензин|заправк/i.test(t)) return 'transport';
+  if(/мтс|билайн|мегафон|теле2|подписка|spotify|apple|youtube/i.test(t)) return 'phone';
+  if(/аренда|квартир|жкх|коммунал|залог/i.test(t)) return 'home';
+  if(/стендап|опен.?мик|комик|концерт/i.test(t)) return 'standup';
+  return 'other';
+}
+
+function categoryLabel(cat){
+  return { food:'🍔 Еда', transport:'🚕 Транспорт', phone:'📱 Связь',
+    home:'🏠 Быт', standup:'🎤 Стендап', other:'📦 Прочее' }[cat] || '📦 Прочее';
+}
+
+/* ============================================================
+   UTILS
+============================================================ */
+const $  = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt  = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const fmtN = n => Math.round(n).toLocaleString('ru-RU');
+const fmtDate = d => new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'});
+const fmtDay  = d => new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const addMonths = (d,n) => { const x = new Date(d); x.setMonth(x.getMonth()+n); return x; };
+const daysUntil = d => Math.round((new Date(d) - today()) / 86400000);
+const plural = (n,a,b,c) => { const m10=n%10, m100=n%100;
+  if(m10===1 && m100!==11) return a;
+  if(m10>=2 && m10<=4 && (m100<10||m100>=20)) return b;
+  return c;
+};
+function monthsToText(m){
+  if(!isFinite(m) || m >= 1200) return '∞';
+  const y = Math.floor(m/12), mo = m%12;
+  let s = '';
+  if(y) s += y + ' ' + plural(y,'год','года','лет');
+  if(mo) s += (s?' ':'') + mo + ' ' + plural(mo,'мес.','мес.','мес.');
+  return s || '0 мес.';
+}
+function getWeekKey(d = new Date()){
+  const date = new Date(d); date.setHours(0,0,0,0);
+  date.setDate(date.getDate() + 3 - (date.getDay()+6) % 7);
+  const week1 = new Date(date.getFullYear(), 0, 4);
+  const week = 1 + Math.round(((date - week1)/86400000 - 3 + (week1.getDay()+6)%7)/7);
+  return `${date.getFullYear()}-W${week}`;
+}
+// дата с нужным числом месяца (31-е в коротком месяце = последний день)
+const monthDate = (y,m,day) => new Date(y, m, Math.min(day, new Date(y, m+1, 0).getDate()));
+function nextDue(day){
+  const t = today();
+  let d = monthDate(t.getFullYear(), t.getMonth(), day);
+  if(d < t) d = monthDate(t.getFullYear(), t.getMonth()+1, day);
+  return d;
+}
+// сколько процентов набежало с последнего известного остатка
+function accruedInterest(d){
+  if(!(d.rate > 0) || d.dailyRate) return 0;
+  const from = d.balanceDate ? new Date(d.balanceDate) : new Date(today() - 30*86400000);
+  from.setHours(0,0,0,0);
+  const days = Math.max(0, Math.round((today() - from) / 86400000));
+  return d.current * d.rate / 100 / 365 * days;
+}
+// единая логика платежа: для кнопки «Внести» и для резерва
+function applyPayment(d, amt, note, bankBalance, fromReserve){
+  const prev = { current:d.current, baseAmount:d.baseAmount ?? null, baseDate:d.baseDate ?? null, balanceDate:d.balanceDate ?? null, reservedAmount:d.reservedAmount ?? 0 };
+  let after = bankBalance != null ? bankBalance : dynCurrent(d) + accruedInterest(d) - amt;
+  after = after <= 1 ? 0 : Math.round(after*100)/100;
+  d.current = after;
+  d.balanceDate = ymd(today());
+  if(d.dailyRate){ d.baseAmount = after; d.baseDate = ymd(today()); }
+
+  let cycle = null;
+  if(d.dueDay){
+    cycle = ymd(nextDue(d.dueDay));
+    const paid = amt + state.payments.filter(p=>p.debtId===d.id && p.paidCycle===cycle).reduce((s,p)=>s+p.amount,0);
+    d.paidCycles = d.paidCycles || [];
+    // срок закрыт, только если внесено не меньше минимального платежа
+    if((paid >= (d.minPayment||0) || after === 0) && !d.paidCycles.includes(cycle)) d.paidCycles.push(cycle);
+  }
+  state.payments.push({
+    id:'p_'+Date.now(), debtId:d.id, amount:amt, date:new Date().toISOString(),
+    note, paidCycle:cycle, prev, after, fromReserve:!!fromReserve
+  });
+  if(fromReserve) d.reservedAmount = Math.max(0, prev.reservedAmount - amt);
+}
+
+/* ---------- план выплат ---------- */
+function planInfo(d, pay){
+  const months = pay > 0 ? Math.ceil(dynCurrent(d) / pay) : Infinity;
+  const end = isFinite(months) ? monthDate(today().getFullYear(), today().getMonth()+months, d.dueDay||1) : null;
+  return { months, end };
+}
+function renderPlan(d){
+  if(d.rate > 0 || d.dailyRate || d.current <= 0 || !(d.minPayment || d.planPayment)) return '';
+  const pay = d.planPayment || d.minPayment;
+  const i = planInfo(d, pay);
+  const m = today().getMonth(), y = today().getFullYear();
+  const paidNow = state.payments.filter(p=>p.debtId===d.id && new Date(p.date).getMonth()===m && new Date(p.date).getFullYear()===y)
+    .reduce((s,p)=>s+p.amount,0);
+  const saved = d.minPayment && pay > d.minPayment ? planInfo(d, d.minPayment).months - i.months : 0;
+  return `
+    <div class="churn-box">
+      <b>📅 План выплат</b>
+      <label>Хочу платить в месяц, ₽${d.minPayment ? ` (минимум ${fmtN(d.minPayment)})` : ''}</label>
+      <input type="number" min="0" step="any" value="${pay}" onchange="updatePlan('${d.id}', this.value)">
+      <div class="muted small" style="margin-top:.4rem">
+        Закроешь за <b>${monthsToText(i.months)}</b>${i.end ? ` · примерно <b>${i.end.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b>` : ''}
+        ${saved > 0 ? `<br>Быстрее, чем по минимуму, на <b style="color:var(--p2)">${monthsToText(saved)}</b>` : ''}
+        <br>В этом месяце внесено: <b>${fmt(paidNow)}</b> из ${fmt(pay)}
+      </div>
+    </div>`;
+}
+function updatePlan(id, v){
+  const d = state.debts.find(x=>x.id===id);
+  if(!d) return;
+  d.planPayment = Math.max(0, Number(v)||0);
+  saveState(); renderAll();
+}
+
+/* ---------- напоминания ---------- */
+async function enableNotifications(){toast('Уведомления подключим после проверки базы','err')}
+function updateSheetsUrl(){toast('Синхронизация отключена в демо','err')}
+function toast(msg, type='ok'){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.className = 'toast', 2400);
+}
+
+/* ============================================================
+   CALCULATIONS
+============================================================ */
+function dynCurrent(d){
+  if(!d || !d.dailyRate || !d.baseDate || !d.baseAmount) return d ? d.current : 0;
+  const base = new Date(d.baseDate); base.setHours(0,0,0,0);
+  const days = Math.max(0, Math.floor((today() - base) / 86400000));
+  return d.baseAmount * (1 + days * d.dailyRate);
+}
+
+const totalCurrent = () => state.debts.reduce((s,d)=>s+dynCurrent(d),0);
+const totalInitial = () => state.debts.reduce((s,d)=>s+d.initial,0);
+const totalPaid    = () => Math.max(0, totalInitial() - totalCurrent());
+const monthlyExpenses = () => state.budget.expenses.reduce((s,e)=>s+Number(e.amount||0),0);
+const monthlyAvailable = () => Math.max(0, state.budget.monthlyIncome - monthlyExpenses());
+const dailyLimit = () => (state.settings.maxLifeBudget || 0) / 30;
+
+function projectSeries(monthlyPayment){
+  let list = state.debts.filter(d=>d.current>0).map(d=>({...d}));
+  const series = [ list.reduce((s,d)=>s+d.current,0) ];
+  let months = 0, interest = 0;
+  const MAX = 600;
+  while(list.length && months < MAX){
+    months++;
+    let budget = monthlyPayment;
+    for(const d of list){
+      const i = d.current * (d.rate/100/12);
+      d.current += i; interest += i;
+    }
+    for(const d of list){
+      if(budget <= 0) break;
+      const pay = Math.min(d.minPayment||0, d.current, budget);
+      d.current -= pay; budget -= pay;
+    }
+    const order = state.settings.strategy === 'snowball'
+      ? [...list].sort((a,b)=>a.current-b.current)
+      : [...list].sort((a,b)=>b.rate-a.rate);
+    for(const d of order){
+      if(budget <= 0) break;
+      const pay = Math.min(d.current, budget);
+      d.current -= pay; budget -= pay;
+    }
+    list = list.filter(d=>d.current>0.5);
+    series.push(list.reduce((s,d)=>s+d.current,0));
+  }
+  return { series, months, interest };
+}
+
+function upcomingEvents(days = 90){
+  const events = [];
+  const start = today();
+  const end = new Date(start); end.setDate(end.getDate()+days);
+  const lead = state.settings.reminderLeadDays || 5;
+
+  state.debts.forEach(d=>{
+    if(d.current <= 0) return;
+    
+    // Проверка: если грейс закрыт кругами, не показываем напоминание
+    if(d.churn){
+  const info = churnInfo(d);
+  if(info && info.remaining <= 0) return;
+}
+
+    const paidCycles = d.paidCycles || [];
+    if(d.dueDay){
+      let due = nextDue(d.dueDay);
+      while(due <= end){
+        const dateStr = ymd(due);
+        if(!paidCycles.includes(dateStr)){
+          const rem = new Date(due); rem.setDate(rem.getDate() - lead);
+          if(rem >= start){
+            events.push({ date: new Date(rem), title: `Напоминание: ${d.name} через ${lead} дн.`, cls: 'c-reminder', type:'reminder', debtId:d.id, dueDate: dateStr });
+          }
+          const dd = daysUntil(due);
+          events.push({
+            date: new Date(due),
+            title: `${d.minPayment ? 'Мин. платёж' : 'Платёж'}: ${d.name}`,
+            cls: dd <= 3 ? 'c-risk' : 'c-payment',
+            type:'payment',
+            debtId: d.id,
+            dueDate: dateStr
+          });
+        }
+        due = monthDate(due.getFullYear(), due.getMonth()+1, d.dueDay);
+      }
+    }
+    if(d.statementDay){
+      let st = new Date(start.getFullYear(), start.getMonth(), d.statementDay);
+      if(st < start) st.setMonth(st.getMonth()+1);
+      while(st <= end){
+        events.push({ date:new Date(st), title:`Выписка: ${d.name}`, cls:'c-statement', type:'statement' });
+        st = new Date(st); st.setMonth(st.getMonth()+1);
+      }
+    }
+  });
+  (state.oneTime||[]).filter(o=>o.type==='standup').forEach(o=>{
+    const when = new Date(o.date); when.setHours(0,0,0,0);
+    if(when >= start && when <= end) events.push({ date:when, title:o.name, cls:'c-statement', type:'standup' });
+  });
+  return events.sort((a,b)=>a.date-b.date);
+}
+/* ============================================================
+   RESERVE (резерв для стяга)
+============================================================ */
+function renderReserve(){
+  const r = state.reserve || { balance: 0, log: [] };
+  const recent = r.log.slice(-8).reverse();
+  
+  let logHtml = '<div class="muted small">Операций нет</div>';
+  if (recent.length) {
+    logHtml = recent.map(op => {
+      const deleteBtn = op.type === 'in' ? `<button type="button" class="btn ghost sm" style="padding:0 .3rem; height:22px; font-size:.7rem; color:var(--p3)" onclick="undoReserveLog('${op.id}')">✕</button>` : '';
+      return `
+        <div class="row" style="justify-content:space-between;padding:.35rem 0;border-bottom:1px solid var(--border)">
+          <span class="muted small">
+            ${new Date(op.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+            ${op.type === 'in' ? '⬆ пополнение' : '⬇ ' + esc(op.target || '—')}
+            ${op.note ? ' · ' + esc(op.note) : ''}
+          </span>
+          <span style="color:${op.type === 'in' ? 'var(--p2)' : 'var(--p3)'}; display:flex; align-items:center; gap:.5rem">
+            <b>${op.type === 'in' ? '+' : '−'}${fmtN(op.amount)} ₽</b>
+            ${deleteBtn}
+          </span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  return `
+    <div class="card">
+      <h3>💼 Резерв для стяга</h3>
+      <div class="hero-value" style="color:var(--p2);font-size:1.8rem">${fmt(r.balance)}</div>
+      <div class="muted small" style="margin-bottom:.7rem">Свободные деньги на отдельном счёте. Отсюда закидываешь на кредитки.</div>
+      <div class="row">
+        <button class="btn primary sm" onclick="addReserveIncome()">+ Пополнить</button>
+        <button class="btn warn sm" onclick="addReserveTransfer()">− Перевести на кредитку</button>
+      </div>
+      <div style="margin-top:.8rem">
+        <div class="muted small" style="margin-bottom:.3rem"><b>История</b></div>
+        ${logHtml}
+      </div>
+    </div>
+  `;
+}
+
+function undoReserveLog(id) {
+  const logItem = state.reserve.log.find(x => x.id === id);
+  if(!logItem) return;
+  if(!confirm('Отменить эту операцию?')) return;
+
+  if(logItem.type === 'in') {
+    state.reserve.balance -= logItem.amount;
+    if(logItem.debtId) {
+      const d = state.debts.find(x => x.id === logItem.debtId);
+      if(d) d.reservedAmount = Math.max(0, (d.reservedAmount || 0) - logItem.amount);
+    }
+  } else if(logItem.type === 'out') {
+    toast('Чтобы отменить перевод, зайдите в Историю платежей', 'err');
+    return;
+  }
+
+  state.reserve.log = state.reserve.log.filter(x => x.id !== id);
+  saveState(); renderAll();
+  toast('Операция отменена');
+}
+
+function addReserveIncome(){
+  const active = state.debts.filter(d => d.current > 0 && !d.isDebit);
+  
+  openModal({
+    title: 'Пополнить резерв',
+    body: `
+      <label>Сумма, ₽</label>
+      <input type="number" name="amount" value="10000" min="1" required autofocus step="any">
+      <label>На какой долг откладываем? (Конверт)</label>
+      <select name="debtId">
+        <option value="">— В общий котёл (без цели) —</option>
+        ${active.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}
+      </select>
+      <label>Заметка</label>
+      <input name="note" placeholder="ЗП, подработка…">
+    `,
+    submitText: 'Пополнить',
+    onSubmit: data => {
+      const amt = Number(data.amount);
+      if(!amt || amt <= 0) return false;
+      
+      state.reserve.balance += amt;
+      
+      if(data.debtId) {
+        const d = state.debts.find(x => x.id === data.debtId);
+        if(d) d.reservedAmount = (d.reservedAmount || 0) + amt;
+      }
+
+      const debtName = data.debtId ? state.debts.find(x=>x.id===data.debtId).name : '';
+      const noteText = (data.note || '') + (data.debtId ? ` (на ${debtName})` : '');
+
+      state.reserve.log.push({
+        id: 'r_'+Date.now(),
+        date: new Date().toISOString(),
+        type: 'in',
+        amount: amt,
+        debtId: data.debtId || null,
+        note: noteText
+      });
+      saveState(); renderAll();
+      toast(`Резерв +${fmt(amt)}`);
+    }
+  });
+}
+
+function addReserveTransfer(){
+  const active = state.debts.filter(d => d.current > 0);
+  if(!active.length){ toast('Нет активных долгов', 'err'); return; }
+  openModal({
+    title: 'Перевести из резерва',
+    body: `
+      <label>На какой долг</label>
+      <select name="debtId">
+        ${active.map(d => `<option value="${d.id}">${esc(d.name)} — ${fmt(dynCurrent(d))}</option>`).join('')}
+      </select>
+      <label>Сумма, ₽</label>
+      <input type="number" name="amount" value="${Math.min(50000, Math.round(state.reserve.balance))}" min="1" required step="any">
+      <label>Заметка</label>
+      <input name="note" placeholder="Прокрутка">
+    `,
+    submitText: 'Перевести',
+    onSubmit: data => {
+      const amt = Number(data.amount);
+      if(!amt || amt <= 0) return false;
+      if(amt > state.reserve.balance){ toast('Больше, чем в резерве', 'err'); return false; }
+      
+      const d = state.debts.find(x => x.id === data.debtId);
+      if(!d){ toast('Долг не найден', 'err'); return false; }
+
+      state.reserve.balance -= amt;
+
+      applyPayment(d, amt, (data.note || '') + ' (из резерва)', null, true);
+      state.reserve.log.push({
+        id: 'r_'+Date.now(), date: new Date().toISOString(), type: 'out',
+        amount: amt, target: d.name, note: data.note || ''
+      });
+
+      saveState(); renderAll();
+      sendToSheets('Из резерва', d.name, amt, data.note || '');
+      toast(`Переведено ${fmt(amt)} → «${d.name}»`);
+    }
+  });
+}
+function daysUntilThisMonth(day){
+  const now = today();
+  let d = new Date(now.getFullYear(), now.getMonth(), day);
+  if(d < now) d.setMonth(d.getMonth() + 1);
+  return Math.round((d - now) / 86400000);
+}
+
+function churnInfo(debt){
+  if(!debt.churn || !debt.churn.enabled) return null;
+  const goal = debt.current;
+  const covered = debt.churn.coveredAmount || 0;
+  const remaining = Math.max(0, goal - covered);
+  const rounds = debt.churn.rounds || [];
+  const avgRound = rounds.length
+    ? rounds.reduce((s,r)=>s+r.amount,0)/rounds.length
+    : (debt.churn.avgRound || 50000);
+  const byOzon = rounds.filter(r => (r.tool || 'ozon') === 'ozon').reduce((s,r)=>s+r.amount,0);
+  const byWb   = rounds.filter(r => r.tool === 'wb').reduce((s,r)=>s+r.amount,0);
+  const daysLeft = debt.dueDay ? daysUntilThisMonth(debt.dueDay) : null;
+  const safeDays = daysLeft != null ? Math.max(1, daysLeft - 3) : null;
+  const roundsRemaining = Math.ceil(remaining / Math.max(avgRound,1));
+  const perDayNeeded = safeDays ? roundsRemaining / safeDays : null;
+  const progress = goal ? Math.min(100, covered/goal*100) : 0;
+  return {
+    goal, covered, remaining, rounds, avgRound,
+    daysLeft, safeDays, roundsRemaining, perDayNeeded,
+    progress, byOzon, byWb,
+    cycleStart: debt.churn.cycleStart
+  };
+}
+
+function addChurnRound(debtId){
+  const d = state.debts.find(x=>x.id===debtId);
+  if(!d || !d.churn) return;
+  const info = churnInfo(d);
+  openModal({
+    title: 'Новый круг: ' + d.name,
+    body: `
+      <div class="muted small">Отметь после того, как деньги вернулись (Ozon) или ушли в WB-кошелёк.</div>
+      <label>Инструмент</label>
+      <div class="row" style="margin-bottom:.3rem">
+        <label class="check" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:10px">
+          <input type="radio" name="tool" value="ozon" checked onchange="document.getElementById('roundHint').textContent='Ozon: деньги вернутся на карту, лимит восстановится'">
+          Ozon
+        </label>
+        <label class="check" style="flex:1;padding:.4rem;border:1px solid var(--border);border-radius:10px">
+          <input type="radio" name="tool" value="wb" onchange="document.getElementById('roundHint').textContent='WB: деньги уйдут в WB-кошелёк, надо выводить'">
+          WB
+        </label>
+      </div>
+      <div id="roundHint" class="muted small" style="margin-bottom:.4rem">Ozon: деньги вернутся на карту, лимит восстановится</div>
+      <label>Сумма круга, ₽</label>
+      <input type="number" name="amount" value="${Math.round(info?.avgRound || 50000)}" min="1" required autofocus step="any">
+      <div class="row" style="margin-top:.6rem">
+        <button type="button" class="btn ghost sm" onclick="this.form.amount.value=30000">30к</button>
+        <button type="button" class="btn ghost sm" onclick="this.form.amount.value=50000">50к</button>
+        <button type="button" class="btn ghost sm" onclick="this.form.amount.value=70000">70к</button>
+      </div>
+      <label>Заметка</label>
+      <input name="note" placeholder="Корзина №...">
+    `,
+    submitText: 'Записать круг',
+    onSubmit: data => {
+      const amt = Number(data.amount);
+      if(!amt || amt <= 0) return false;
+      if(!d.churn.rounds) d.churn.rounds = [];
+      d.churn.rounds.push({
+        id: 'c_'+Date.now(),
+        date: new Date().toISOString(),
+        amount: amt,
+        tool: data.tool || 'ozon',
+        note: data.note || ''
+      });
+      d.churn.coveredAmount = (d.churn.coveredAmount || 0) + amt;
+      if(!d.churn.cycleStart) d.churn.cycleStart = new Date().toISOString();
+      saveState(); renderAll();
+      const ni = churnInfo(d);
+      const toolLabel = data.tool === 'wb' ? 'WB' : 'Ozon';
+      sendToSheets(`Круг ${toolLabel}`, d.name, amt, data.note || '');
+      toast(`${toolLabel}-круг ${fmtN(amt)} ₽ · осталось ${fmtN(ni.remaining)} ₽`);
+    }
+  });
+}
+
+function removeChurnRound(debtId, roundId){
+  const d = state.debts.find(x=>x.id===debtId);
+  if(!d || !d.churn) return;
+  const r = (d.churn.rounds||[]).find(x=>x.id===roundId);
+  if(!r) return;
+  if(!confirm(`Удалить круг на ${fmt(r.amount)}?`)) return;
+  d.churn.rounds = d.churn.rounds.filter(x=>x.id!==roundId);
+  d.churn.coveredAmount = Math.max(0, (d.churn.coveredAmount||0) - r.amount);
+  saveState(); renderAll();
+  toast('Круг удалён', 'err');
+}
+function completeAllChurnRounds(debtId){
+  const d = state.debts.find(x=>x.id===debtId);
+  if(!d || !d.churn) return;
+  const info = churnInfo(d);
+  if(!info || info.remaining <= 0) return;
+  
+  if(!confirm(`Закрыть весь остаток (${fmt(info.remaining)}) одним кругом через Ozon?`)) return;
+  
+  if(!d.churn.rounds) d.churn.rounds = [];
+  d.churn.rounds.push({
+    id: 'c_all_'+Date.now(),
+    date: new Date().toISOString(),
+    amount: info.remaining,
+    tool: 'ozon',
+    note: 'Все круги сделаны'
+  });
+  d.churn.coveredAmount = (d.churn.coveredAmount || 0) + info.remaining;
+  if(!d.churn.cycleStart) d.churn.cycleStart = new Date().toISOString();
+  saveState(); renderAll();
+  sendToSheets('Все круги', d.name, info.remaining, 'Автозаполнение');
+  toast('Все круги отмечены ✅');
+}
+function resetChurnCycle(debtId){
+  const d = state.debts.find(x=>x.id===debtId);
+  if(!d || !d.churn) return;
+  if(!confirm('Начать новый цикл? Все отметки кругов сбросятся.')) return;
+  d.churn.coveredAmount = 0;
+  d.churn.rounds = [];
+  d.churn.cycleStart = new Date().toISOString();
+  saveState(); renderAll();
+  toast('Цикл обнулён');
+}
+
+function churnSchedule(debt, days = 14){
+  const info = churnInfo(debt);
+  if(!info || !info.safeDays || info.remaining <= 0) return [];
+  const perDay = info.remaining / info.safeDays;
+  const out = [];
+  let acc = 0;
+  for(let i = 0; i < Math.min(info.safeDays, days); i++){
+    const target = Math.round((i+1) * perDay);
+    const amt = target - acc;
+    if(amt > 0){
+      const date = new Date(today()); date.setDate(date.getDate() + i);
+      out.push({ date, amount: amt });
+      acc = target;
+    }
+  }
+  return out;
+}
+
+function renderChurnBlock(d){
+  const i = churnInfo(d);
+  if(!i || d.current <= 0) return '';
+  const closed = i.remaining <= 0;
+  const roundsList = (i.rounds || []).slice().reverse().slice(0, 6).map(r => {
+    const tool = r.tool === 'wb' ? '🟣 WB' : '🔵 Ozon';
+    return `
+    <div class="row" style="justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--border)">
+      <span class="muted small">${new Date(r.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${tool}${r.note?' · '+esc(r.note):''}</span>
+      <span><b>${fmtN(r.amount)} ₽</b> <button class="btn ghost sm" onclick="removeChurnRound('${d.id}','${r.id}')">✕</button></span>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="churn-box">
+      <div class="row" style="justify-content:space-between">
+        <b>🌀 Прокрутка</b>
+        <span class="muted small">${fmtN(i.covered)} / ${fmtN(i.goal)} ₽</span>
+      </div>
+      <div class="progress" style="margin:.4rem 0">
+        <div class="progress-fill" style="width:${i.progress}%;background:var(--p5)"></div>
+      </div>
+      ${closed ? `
+        <div class="muted small" style="color:var(--p2)">✅ Закрыто — грейс обнулён. Отдых до следующей выписки.</div>
+      ` : `
+        <div class="muted small">
+          Осталось: <b>${fmtN(i.remaining)} ₽</b>
+          ${i.avgRound ? ` (~${i.roundsRemaining} ${plural(i.roundsRemaining,'круг','круга','кругов')} по ${fmtN(i.avgRound)} ₽)` : ''}
+        </div>
+        ${(i.byOzon || i.byWb) ? `
+          <div class="muted small" style="margin-top:.2rem">
+            ${i.byOzon ? `🔵 Ozon: <b>${fmtN(i.byOzon)} ₽</b>` : ''}
+            ${i.byOzon && i.byWb ? ' · ' : ''}
+            ${i.byWb ? `🟣 WB: <b>${fmtN(i.byWb)} ₽</b> <span style="color:var(--p3)">(в кошельке)</span>` : ''}
+          </div>` : ''}
+        ${i.daysLeft != null ? `
+          <div class="muted small" style="margin-top:.2rem">
+            До дедлайна: <b>${i.daysLeft} ${plural(i.daysLeft,'день','дня','дней')}</b>
+            ${i.perDayNeeded ? ` · ориентир <b style="color:var(--p5)">${i.perDayNeeded.toFixed(1)} кр./день</b>` : ''}
+          </div>` : ''}
+                ${roundsList ? `<div style="margin-top:.5rem">${roundsList}</div>` : ''}
+        <div class="row" style="margin-top:.6rem">
+          <button class="btn primary sm" onclick="addChurnRound('${d.id}')">+ Записать круг</button>
+          <button class="btn success sm" onclick="completeAllChurnRounds('${d.id}')">✅ Все круги сделаны</button>
+          <button class="btn ghost sm" onclick="resetChurnCycle('${d.id}')">Новый цикл</button>
+        </div>
+      `}
+    </div>`;
+}
+
+function churnBanner(){
+  const now = new Date();
+  const banners = [];
+  for(const d of state.debts){
+    if(!d.churn || !d.churn.enabled || !d.churn.cycleStart) continue;
+    if(!d.statementDay) continue;
+    const cs = new Date(d.churn.cycleStart);
+    const next = new Date(cs);
+    next.setMonth(next.getMonth() + 1);
+    next.setDate(d.statementDay);
+    if(now >= next && (d.churn.coveredAmount || 0) > 0){
+      banners.push(`
+        <div class="churn-banner">
+          <div style="font-size:1.3rem">🔄</div>
+          <div style="flex:1">
+            <div style="font-weight:700">«${esc(d.name)}» — новая выписка</div>
+            <div class="muted small">Цикл начат ${fmtDate(cs)}. Пора сбросить счётчик кругов.</div>
+          </div>
+          <button class="btn primary sm" onclick="resetChurnCycle('${d.id}')">Сбросить</button>
+        </div>`);
+    }
+  }
+  return banners.join('');
+}
+
+/* ============================================================
+   RENDER — OVERVIEW
+============================================================ */
+  function openUpdateBalancesModal(){
+    const active = state.debts.filter(d => d.current > 0 || d.isDebit);;
+  const rows = active.map(d => {
+    const b = state.balances[d.id];
+    return `
+      <div class="row" style="justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border)">
+        <span>${esc(d.name)}</span>
+        <input type="number" name="bal_${d.id}" value="${b ? b.amount : ''}" placeholder="0" style="width:120px;text-align:right">
+      </div>`;
+  }).join('');
+
+  openModal({
+    title: 'Обновить балансы',
+    body: `
+      <div class="muted small" style="margin-bottom:.6rem">Введи реальные остатки (доступные деньги) по картам.</div>
+      ${rows}
+    `,
+    submitText: 'Сохранить',
+    onSubmit: data => {
+      let updated = 0;
+      active.forEach(d => {
+        const val = Number(data[`bal_${d.id}`]);
+        if(!isNaN(val) && val >= 0) {
+          state.balances[d.id] = { amount: val, updatedAt: new Date().toISOString() };
+          updated++;
+        }
+      });
+      saveState(); renderAll();
+      if(updated) toast('Балансы обновлены ✅');
+    }
+  });
+}
+  function calculateNoSpendStreak(){
+  if(!state.spends.length) return 0;
+  const first = Math.min(...state.spends.map(s=>+new Date(s.date)));
+  let streak = 0;
+  let checkDate = new Date();
+  checkDate.setHours(0,0,0,0);
+  
+  while(true){
+    const checkStr = checkDate.toDateString();
+    // Ищем траты за этот день (где amount < 0)
+    const hasSpend = state.spends.some(s => {
+      return new Date(s.date).toDateString() === checkStr && s.amount < 0;
+    });
+    
+    if(hasSpend) break; // Если нашли трату, серия прерывается
+    
+    streak++;
+    checkDate.setDate(checkDate.getDate() - 1); // Шагаем на день назад
+    if(checkDate < new Date(new Date(first).setHours(0,0,0,0))) break;
+    
+    if(streak > 365) break; // Защита от бесконечного цикла
+  }
+  return streak;
+}
+function renderOverview(){
+  const total = totalCurrent();
+  const initial = totalInitial();
+  const paid = initial - total;
+  const pct = initial ? (paid/initial*100) : 0;
+  const avail = monthlyAvailable();
+  const {series, months, interest} = projectSeries(avail);
+  const freeDate = months < 600 ? addMonths(new Date(), months) : null;
+  const next = upcomingEvents(90)[0];
+
+  const todayStr = new Date().toDateString();
+  const todaySpends = state.spends.filter(s => new Date(s.date).toDateString() === todayStr);
+  const todayTotal = todaySpends.reduce((s,x)=>s+Math.abs(x.amount),0);
+  const overLimit = todayTotal > dailyLimit();
+
+  $('#panel-overview').innerHTML = `
+    <div class="card hero">
+      <div class="hero-label">Общий остаток долга</div>
+      <div class="hero-value">${fmt(total)}</div>
+      <div class="hero-sub">из ${fmt(initial)} · закрыто ${pct.toFixed(1)}%</div>
+      <div class="progress"><div class="progress-fill" style="width:${Math.max(2,pct)}%"></div></div>
+    </div>
+
+    ${renderReserve()}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem">
+        <h3 style="margin:0">💳 Балансы карт</h3>
+        <button class="btn ghost sm" onclick="openUpdateBalancesModal()">Обновить</button>
+      </div>
+         <div class="muted small" style="margin-bottom:.8rem">
+        Всего в наличии: <b style="color:var(--p2);font-size:1.2rem">${fmt(state.debts.reduce((sum, d) => sum + (state.balances[d.id] ? state.balances[d.id].amount : 0), 0))}</b>
+      </div>
+      <div class="balance-grid">
+        ${state.debts.filter(d=>d.current>0 || d.isDebit).map(d=>{
+          const b = state.balances[d.id];
+          return `
+            <div class="balance-card">
+              <div class="n">${esc(d.name)}</div>
+              <div class="v" style="color:${d.color}">${b ? fmt(b.amount) : '—'}</div>
+              <div class="d">${b ? 'обн. ' + fmtDate(b.updatedAt) : 'нет данных'}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-num" style="color:var(--p2)">${fmt(paid)}</div><div class="stat-lbl">Выплачено</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--p1)">${monthsToText(months)}</div><div class="stat-lbl">До нуля</div></div>
+      <div class="stat"><div class="stat-num" style="color:${overLimit?'var(--p3)':'var(--p4)'}">${fmtN(todayTotal)} ₽</div><div class="stat-lbl">Потрачено сегодня</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--p4)">${fmtN(avail)} ₽</div><div class="stat-lbl">На долги/мес</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--p5)">${calculateNoSpendStreak()} 🔥</div><div class="stat-lbl">Дней без трат</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--p3)">${state.spends.filter(s => s.amount < 0).length}</div><div class="stat-lbl">Всего трат</div></div>
+    </div>
+               
+    ${next ? (() => {
+      const dd = daysUntil(next.date);
+      const urgent = dd <= 3 && next.type === 'payment';
+      const canPay = next.type === 'payment' && next.debtId;
+      return `
+        <div class="card alert ${urgent?'risk':''}">
+          <div class="alert-icon">${urgent?'🚨':'⏰'}</div>
+          <div style="flex:1;min-width:0">
+            <div class="alert-title">${esc(next.title)}</div>
+            <div class="alert-sub">${fmtDate(next.date)} · ${dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:dd===0?'сегодня':'просрочено'}</div>
+          </div>
+          ${canPay ? `<button class="btn primary sm" onclick="openPayModal('${next.debtId}')">Внести</button>` : ''}
+        </div>`;
+    })() : ''}
+
+    <div class="card">
+      <h3>Прогноз закрытия</h3>
+      <div class="muted">При <b>${fmt(avail)}</b>/мес на долги${freeDate ? ` — свобода к <b>${fmtDate(freeDate)}</b>` : ''}</div>
+      ${months < 600 ? `<div class="muted small">Переплата по процентам: ${fmt(interest)}</div>` : '<div class="muted small">Увеличь платёж — иначе не закроется</div>'}
+      ${renderChart(series)}
+    </div>
+
+    <div class="card">
+      <h3>🌀 Прокрутка кредиток</h3>
+      ${state.debts.map(d => {
+        const i = churnInfo(d);
+        if(!i || i.remaining <= 0) return '';
+        return `
+          <div class="cal-item">
+            <div class="cal-date" style="background:var(--p5)">
+              <div class="d">${fmtN(i.remaining/1000)}к</div>
+              <div class="m">остал.</div>
+            </div>
+            <div class="cal-body">
+              <div class="cal-title">${esc(d.name)}</div>
+              <div class="cal-sub">
+                ${i.daysLeft != null ? `${i.daysLeft} дн. до дедлайна · ` : ''}
+                ориентир ~${i.perDayNeeded ? i.perDayNeeded.toFixed(1) : '—'} кр./день
+              </div>
+            </div>
+          </div>`;
+      }).join('') || '<div class="muted small">Все циклы закрыты 🎉</div>'}
+    </div>
+
+  `;
+}
+
+function renderChart(series){
+  if(!series || series.length < 2) return '';
+  const w = 600, h = 150, pad = 16;
+  const max = Math.max(...series, 1);
+  const step = (w - pad*2) / (series.length - 1);
+  const pts = series.map((v,i)=>[ pad + i*step, h - pad - (v/max) * (h - pad*2) ]);
+  const line = pts.map((p,i)=>(i?'L':'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const area = line + ` L ${pts[pts.length-1][0].toFixed(1)} ${h-pad} L ${pts[0][0].toFixed(1)} ${h-pad} Z`;
+  return `<svg viewBox="0 0 ${w} ${h}" class="chart" preserveAspectRatio="none">
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--p1)" stop-opacity=".4"/>
+      <stop offset="100%" stop-color="var(--p1)" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${area}" fill="url(#g1)"/>
+    <path d="${line}" fill="none" stroke="var(--p1)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/* ============================================================
+   RENDER — DEBTS
+============================================================ */
+function renderDebts(){
+  const sorted = [...state.debts].filter(d => !d.isDebit).sort((a,b)=>a.priority-b.priority);
+  const list = sorted.map(d=>{
+    const paid = Math.max(0, d.initial - d.current);
+    const pct = d.initial ? (paid/d.initial*100) : 0;
+    const closed = d.current <= 0;
+    return `
+      <div class="debt ${closed?'closed':''}">
+        <div class="debt-head">
+          <div class="debt-name" style="color:${closed?'var(--muted)':d.color}">${closed?'✓ ':''}${esc(d.name)}</div>
+          <div class="debt-amt">${fmt(dynCurrent(d))}</div>
+        </div>
+        <div class="debt-meta">
+          <span>из ${fmt(d.initial)}</span>
+          ${d.rate>0 ? `<span class="chip">${d.rate}%</span>` : ''}
+          ${d.minPayment>0 ? `<span class="chip">мин. ${fmtN(d.minPayment)} ₽</span>` : ''}
+          ${d.dueDay ? `<span class="chip">до ${d.dueDay}-го</span>` : ''}
+          ${d.statementDay ? `<span class="chip">выписка ${d.statementDay}-го</span>` : ''}
+        </div>
+        ${d.note ? `<div class="muted small" style="margin-bottom:.3rem">${esc(d.note)}</div>` : ''}
+                ${(d.reservedAmount && d.reservedAmount > 0) ? `
+          <div style="background:rgba(22,163,74,.1);border:1px solid var(--p2);border-radius:8px;padding:.4rem .6rem;margin-bottom:.4rem;display:flex;justify-content:space-between;align-items:center">
+            <span class="muted small">💼 Отложено в резерве:</span>
+            <b style="color:var(--p2)">${fmt(d.reservedAmount)}</b>
+          </div>
+        ` : ''}
+        <div class="progress"><div class="progress-fill" style="width:${pct}%;background:${closed?'var(--p2)':d.color}"></div></div>
+        ${renderChurnBlock(d)}
+        ${renderPlan(d)}
+        <div class="row" style="margin-top:.6rem">
+          ${closed
+            ? `<span class="muted small">Долг закрыт 🎉</span>`
+            : `<button class="btn warn sm" onclick="openPayModal('${d.id}')">Внести</button>
+               <button class="btn ghost sm" onclick="openEditDebtModal('${d.id}')">Изменить</button>`}
+        </div>
+      </div>`;
+  }).join('');
+
+  const history = state.payments.slice(-20).reverse().map(p=>{
+    const d = state.debts.find(x=>x.id===p.debtId);
+    return `<div class="cal-item">
+      <div class="cal-date c-payment"><div class="d">${new Date(p.date).getDate()}</div><div class="m">${new Date(p.date).toLocaleDateString('ru-RU',{month:'short'})}</div></div>
+      <div class="cal-body"><div class="cal-title">${esc(d?d.name:'—')}</div><div class="cal-sub">${fmt(p.amount)}${p.note?' · '+esc(p.note):''}</div></div>
+      <button class="btn ghost sm" onclick="undoPayment('${p.id}')">↩</button>
+    </div>`;
+  }).join('') || '<div class="muted small">Платежей пока нет</div>';
+
+  $('#legacy-debts').innerHTML = `
+    <div class="card">
+      <h3>Долги по приоритету</h3>
+      ${list}
+      <button class="btn primary" style="margin-top:1rem;width:100%" onclick="openAddDebtModal()">+ Добавить долг</button>
+    </div>
+    <div class="card">
+      <h3>История платежей</h3>
+      ${history}
+    </div>
+  `;
+}
+
+/* ============================================================
+   RENDER — CALENDAR
+============================================================ */
+function renderCalendar(){
+  const events = upcomingEvents(90);
+  const next = events[0];
+  const items = events.slice(0, 25).map(e=>{
+    const dd = daysUntil(e.date);
+    const isToday = dd === 0;
+    const monthName = new Date(e.date).toLocaleDateString('ru-RU',{month:'short'});
+    return `<div class="cal-item ${isToday?'today':''}">
+      <div class="cal-date ${e.cls}"><div class="d">${new Date(e.date).getDate()}</div><div class="m">${monthName}</div></div>
+      <div class="cal-body">
+        <div class="cal-title">${esc(e.title)}</div>
+        <div class="cal-sub">${isToday?'сегодня':dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:'просрочено'}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  $('#legacy-calendar').innerHTML = `
+    ${next ? `
+      <div class="card alert ${daysUntil(next.date)<=3 && next.type==='payment'?'risk':''}">
+        <div class="alert-icon">⏰</div>
+        <div>
+          <div class="alert-title">${esc(next.title)}</div>
+          <div class="alert-sub">${fmtDate(next.date)} · ${daysUntil(next.date)>0?`через ${daysUntil(next.date)} ${plural(daysUntil(next.date),'день','дня','дней')}`:'сегодня'}</div>
+        </div>
+      </div>` : ''}
+
+    <div class="card">
+      <h3>🗓 План кругов (по ₽/день)</h3>
+      ${state.debts.map(d => {
+        const sched = churnSchedule(d, 14);
+        if(!sched.length) return '';
+        return `
+          <div style="margin-bottom:.9rem">
+            <div class="muted small" style="margin-bottom:.3rem"><b>${esc(d.name)}</b></div>
+            <div class="churn-schedule">
+              ${sched.map(s => `
+                <div class="churn-day">
+                  <div class="d">${s.date.getDate()} ${s.date.toLocaleDateString('ru-RU',{month:'short'})}</div>
+                  <div class="c">~${fmtN(s.amount)} ₽</div>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }).join('') || '<div class="muted small">Нет активных циклов</div>'}
+      <div class="muted small" style="margin-top:.5rem">🌀 Озон возвращает <b>на карту</b> → лимит восстанавливается сам. WB — в кошелёк.</div>
+    </div>
+
+    <div class="card">
+      <h3>Ближайшие 90 дней</h3>
+      ${items || '<div class="muted small">Событий нет</div>'}
+    </div>
+  `;
+}
+
+/* ============================================================
+   RENDER — INCOME
+============================================================ */
+function renderIncome(){
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthShifts = state.shifts.filter(s => new Date(s.date) >= monthStart);
+  const monthTotal = monthShifts.reduce((s,x)=>s+x.total,0);
+  const monthHours = monthShifts.reduce((s,x)=>s+x.hours,0);
+  const avgPerShift = monthShifts.length ? monthTotal/monthShifts.length : 0;
+
+  const expRows = state.budget.expenses.map(e=>`
+    <div class="row" style="justify-content:space-between;padding:.35rem 0;border-bottom:1px solid var(--border)">
+      <span>${esc(e.name)}</span>
+      <input type="number" value="${e.amount}" min="0" style="width:110px;text-align:right"
+        onchange="updateExpense('${e.id}', this.value)">
+    </div>`).join('');
+
+  const shiftsList = monthShifts.slice().reverse().slice(0,12).map(s=>`
+    <div class="row" style="justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border)">
+      <span class="muted small">${fmtDay(s.date)} · ${s.hours}ч · ${fmtN(s.rate)}₽/ч</span>
+      <b>${fmt(s.total)}</b>
+    </div>`).join('') || '<div class="muted small">Смен пока нет</div>';
+
+  $('#legacy-income').innerHTML = `
+    <div class="card">
+      <h3>Калькулятор смены</h3>
+      <div class="grid2">
+        <div><label>Часы</label><input type="number" id="calcHours" value="15" min="1"></div>
+        <div><label>Ставка ₽/час</label><input type="number" id="calcRate" value="200" min="1"></div>
+      </div>
+      <label>Выручка за смену (продажи, ₽)</label>
+      <input type="number" id="calcSales" value="0" min="0">
+      <div class="grid2" style="margin-top:.7rem">
+        <button class="btn ghost" onclick="calcShiftPreview()">Посчитать</button>
+        <button class="btn success" onclick="logShift()">+ Записать смену</button>
+      </div>
+      <div id="calcResult" class="card" style="display:none;margin-top:.8rem;background:var(--bg)"></div>
+    </div>
+
+    <div class="card">
+      <h3>Этот месяц</h3>
+      <div class="stats-grid">
+        <div class="stat"><div class="stat-num" style="color:var(--p2)">${fmt(monthTotal)}</div><div class="stat-lbl">Заработано</div></div>
+        <div class="stat"><div class="stat-num" style="color:var(--p1)">${monthShifts.length}</div><div class="stat-lbl">Смен</div></div>
+        <div class="stat"><div class="stat-num" style="color:var(--p4)">${monthHours}ч</div><div class="stat-lbl">Часов</div></div>
+        <div class="stat"><div class="stat-num" style="color:var(--p3)">${fmt(avgPerShift)}</div><div class="stat-lbl">Ср. смена</div></div>
+      </div>
+      ${shiftsList}
+    </div>
+
+    <div class="card">
+      <h3>Бюджет на месяц</h3>
+      <label>Плановый доход</label>
+      <input type="number" value="${state.budget.monthlyIncome}" min="0" onchange="updateIncome(this.value)">
+      <div style="margin-top:.6rem">${expRows}</div>
+      <div class="row" style="justify-content:space-between;padding:.6rem 0;font-weight:700">
+        <span>Свободно на долги</span>
+        <span style="color:var(--p2)">${fmt(monthlyAvailable())}</span>
+      </div>
+      <div class="muted small">Лимит трат в день: <b>${fmtN(dailyLimit())} ₽</b></div>
+    </div>
+
+    <div class="card">
+      <h3>Сколько смен надо?</h3>
+      <div class="muted small">Двигай срок — узнаешь нужное количество смен и доход</div>
+      <label>Цель: закрыть за N месяцев</label>
+      <input type="range" id="scMonths" min="6" max="48" value="24" oninput="renderSmenCalc()">
+      <div class="row" style="justify-content:space-between"><span class="muted small">Срок: <b id="scMonthsV">24</b> мес.</span></div>
+
+      <label>Доход со стендапа / нейро, ₽/мес</label>
+      <input type="range" id="scExtra" min="0" max="50000" step="1000" value="0" oninput="renderSmenCalc()">
+      <div class="row" style="justify-content:space-between"><span class="muted small">Стендап+нейро: <b id="scExtraV">0</b> ₽</span></div>
+
+      <div id="smenResult" style="margin-top:.8rem"></div>
+    </div>
+
+    <div class="card">
+      <h3>Подключения</h3>
+      <p class="muted small">Firebase подключён. Google Sheets, OCR и push-уведомления пока отключены.</p>
+    </div>
+
+    <div class="card">
+      <h3>Разовые расходы</h3>
+      <div id="oneTimeList"></div>
+      <button class="btn ghost" style="margin-top:.6rem;width:100%" onclick="openAddOneTimeModal()">+ Добавить разовый расход</button>
+    </div>
+  `;
+  renderSmenCalc();
+  renderOneTime();
+}
+
+function renderSmenCalc(){
+  const targetMonths = +$('#scMonths').value;
+  const extra = +$('#scExtra').value;
+  $('#scMonthsV').textContent = targetMonths;
+  $('#scExtraV').textContent = fmtN(extra);
+
+  const total = totalCurrent();
+  const expenses = monthlyExpenses();
+  const neededPerMonth = total / targetMonths;
+  const neededIncome = neededPerMonth + expenses;
+  const shiftsNeeded = Math.ceil(neededIncome / 4000);
+  const realisticShifts = Math.max(22, Math.min(shiftsNeeded, 31));
+  const realIncome = realisticShifts * 4000 + extra;
+  const realAvail = realIncome - expenses;
+  const {months, interest} = projectSeries(realAvail);
+  const freeDate = months < 600 ? addMonths(new Date(), months) : null;
+
+  $('#smenResult').innerHTML = `
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-num" style="color:var(--p1)">${shiftsNeeded}</div><div class="stat-lbl">Смен нужно/мес</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--p4)">${fmtN(neededIncome)} ₽</div><div class="stat-lbl">Доход/мес</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--p2)">${monthsToText(months)}</div><div class="stat-lbl">Реальный срок</div></div>
+      <div class="stat"><div class="stat-num" style="color:var(--p3)">${freeDate?fmtDate(freeDate):'—'}</div><div class="stat-lbl">Свобода</div></div>
+    </div>
+    <div class="muted small">
+      ${shiftsNeeded > 26
+        ? `⚠️ ${shiftsNeeded} смен — это много. Реалистичный максимум ~26 смен/мес. Растяни срок или добавь доход со стендапа/нейро.`
+        : shiftsNeeded <= 22
+          ? `✅ ${shiftsNeeded} смен — реально, даже с запасом.`
+          : `📌 ${shiftsNeeded} смен — в пределах нормы, но без запаса.`}
+      ${months < 600 ? `<br>Переплата по процентам: ${fmt(interest)}.` : ''}
+    </div>
+  `;
+}
+
+function renderOneTime(){
+  const list = state.oneTime.filter(o=>o.type!=='standup').map(o=>`
+    <div class="row" style="justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border)">
+      <span>${esc(o.name)}</span>
+      <span><b>${fmt(o.amount)}</b> <button class="btn ghost sm" onclick="deleteOneTime('${o.id}')">🗑</button></span>
+    </div>`).join('') || '<div class="muted small">Разовых расходов нет</div>';
+  $('#oneTimeList').innerHTML = list;
+}
+
+function openAddOneTimeModal(){
+  openModal({
+    title: 'Разовый расход',
+    body: `
+      <label>Название</label><input name="name" required>
+      <label>Сумма, ₽</label><input type="number" name="amount" min="1" required step="any">
+    `,
+    onSubmit: data => {
+      state.oneTime.push({ id:'o_'+Date.now(), name:data.name, amount:Number(data.amount) });
+      saveState(); renderIncome(); toast('Добавлено');
+    }
+  });
+}
+function deleteOneTime(id){
+  state.oneTime = state.oneTime.filter(o=>o.id!==id);
+  saveState(); renderIncome();
+}
+
+/* ============================================================
+   RENDER — STANDUP
+============================================================ */
+function renderStandup(){
+  const weekKey = getWeekKey();
+  const checked = state.standup.openMics[weekKey] || [false,false,false,false];
+  const done = checked.filter(Boolean).length;
+  const pct = done/4*100;
+    const standupEvents = (state.oneTime || []).filter(o => o.type === 'standup');
+  const standupPhotosHtml = standupEvents.length ? standupEvents.map(evt => `
+    <div class="cal-item" style="margin-bottom:.4rem; padding:.5rem;">
+      <div class="cal-date c-statement" style="min-width:auto; padding:.3rem .6rem; font-size:.8rem">
+        ${new Date(evt.date).toLocaleDateString('ru-RU',{day:'numeric', month:'short'})}
+      </div>
+      <div class="cal-body">
+        <div class="cal-title">${esc(evt.name)}</div>
+        <div class="cal-sub">${new Date(evt.date).toLocaleTimeString('ru-RU',{hour:'2-digit', minute:'2-digit'})}</div>
+      </div>
+      <button class="btn ghost sm" onclick="deleteStandup('${evt.id}')">✕</button>
+    </div>
+  `).join('') : '<div class="muted small">Нет загруженных афиш.</div>';
+
+  const checklist = [0,1,2,3].map(i=>`
+    <label class="check">
+      <input type="checkbox" ${checked[i]?'checked':''} onchange="toggleMic(${i}, this.checked)">
+      Опен-мик ${i+1}
+    </label>`).join('');
+
+  const jokes = (state.jokes || []).slice().reverse();
+  const jokesHtml = jokes.length ? jokes.map(j => `
+    <div class="note" style="margin-bottom:.6rem">
+      <div class="note-title">${esc(j.title)}</div>
+      <div class="note-text" style="margin:.3rem 0">${esc(j.text)}</div>
+      <div>${(j.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="row" style="margin-top:.4rem">
+        <button class="btn danger sm" onclick="deleteJoke('${j.id}')">Удалить</button>
+      </div>
+    </div>`).join('') : '<div class="muted small">Пока нет записанных шуток. Самое время начать!</div>';
+
+  $('#legacy-standup').innerHTML = `
+    <div class="card">
+      <h3>Расписание недели</h3>
+      <div class="week-grid">
+        <div class="week-cell day-barista">Пн<br>Бариста</div>
+        <div class="week-cell day-barista">Вт<br>Бариста</div>
+        <div class="week-cell day-barista">Ср<br>Бариста</div>
+        <div class="week-cell day-barista">Чт<br>Бариста</div>
+        <div class="week-cell day-barista">Пт<br>Бариста</div>
+        <div class="week-cell day-standup">Сб<br>Стендап</div>
+        <div class="week-cell day-neuro">Вс<br>Нейро</div>
+      </div>
+      <div class="muted small" style="margin-top:.6rem">Сб — 2ч материала + 1–2 опен-мика. Вс — отдых + нейронки.</div>
+    </div>
+
+    <div class="card">
+      <h3>Прогресс недели</h3>
+      <div class="muted small">Опен-миков: <b>${done} / 4</b></div>
+      <div class="progress" style="margin:.4rem 0 .8rem"><div class="progress-fill" style="width:${pct}%;background:var(--p2)"></div></div>
+      ${checklist}
+      <div class="muted small" style="margin-top:.6rem">Чек-лист сбрасывается каждую неделю.</div>
+    </div>
+
+    <div class="card">
+      <h3>Материал</h3>
+      <label>Минут готового материала</label>
+      <input type="number" id="materialMin" value="${state.standup.materialMinutes||0}" min="0" onchange="updateMaterial(this.value)">
+      <div class="progress" style="margin-top:.5rem"><div class="progress-fill" style="width:${Math.min(100,(state.standup.materialMinutes||0)/15*100)}%;background:var(--p4)"></div></div>
+      <div class="muted small" style="margin-top:.4rem">Цель первого полугодия — 15 мин.</div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem">
+        <h3 style="margin:0">📸 Афиши выступлений</h3>
+        <button class="btn primary sm" onclick="openAddStandupModal()">+ Вручную</button>
+      </div>
+      <div class="drop-zone" id="standupDropZone" style="padding:.8rem;">
+        <div class="ico" style="font-size:1.5rem">📷</div>
+        <div class="t">Загрузить афишу</div>
+      </div>
+      <input type="file" id="standupFile" accept="image/*" hidden>
+      <div style="margin-top:.7rem">${standupPhotosHtml}</div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem">
+        <h3 style="margin:0">🎤 Мои шутки</h3>
+        <button class="btn primary sm" onclick="openAddJokeModal()">+ Записать</button>
+      </div>
+      ${jokesHtml}
+    </div>
+
+    <div class="card">
+      <h3>План монетизации</h3>
+      <div class="cal-item"><div class="cal-date c-statement"><div class="d">1–6</div><div class="m">мес</div></div><div class="cal-body"><div class="cal-title">Стендап 0 ₽, нейро — изучаю</div><div class="cal-sub">Фокус: 15 мин материала + 4 опен-мика/нед</div></div></div>
+      <div class="cal-item"><div class="cal-date c-payment"><div class="d">6–12</div><div class="m">мес</div></div><div class="cal-body"><div class="cal-title">Первые споты: 5–10к/мес</div><div class="cal-sub">+ первые нейро-видео</div></div></div>
+      <div class="cal-item"><div class="cal-date c-risk"><div class="d">12–18</div><div class="m">мес</div></div><div class="cal-body"><div class="cal-title">2–3 выступления/нед: 10–15к/мес</div><div class="cal-sub">+ нейро на потоке</div></div></div>
+    </div>
+  `;
+  const sdz = $('#standupDropZone');
+  const sfi = $('#standupFile');
+  sdz.onclick = () => sfi.click();
+  sfi.onchange = e => { const f = e.target.files[0]; if(f) handleStandupPhoto(f); };
+}
+  function openAddStandupModal(dateVal = '', titleVal = '') {
+  openModal({
+    title: 'Новое выступление',
+    body: `
+      <label>Дата и время</label>
+      <input type="datetime-local" name="date" value="${dateVal}" required>
+      <label>Название / Место</label>
+      <input name="title" value="${esc(titleVal)}" placeholder="Например: Опен-мик в Stand-Up Club" required>
+    `,
+    submitText: 'Добавить в календарь',
+    onSubmit: data => {
+      if(!data.date || !data.title) return false;
+      
+      const evtDate = new Date(data.date);
+      if(isNaN(evtDate.getTime())) {
+        toast('Неверный формат даты', 'err');
+        return false;
+      }
+
+      if(!state.oneTime) state.oneTime = [];
+
+      state.oneTime.push({
+        id: 'evt_'+Date.now(),
+        name: '🎤 ' + data.title,
+        amount: 0,
+        date: evtDate.toISOString(),
+        type: 'standup'
+      });
+      
+      saveState(); 
+      renderStandup(); 
+      renderCalendar(); 
+      toast('Выступление добавлено ✅');
+    }
+  });
+}
+
+async function handleStandupPhoto(file) {
+  return toast('OCR отключён в тесте профилей','err');
+  toast('⏳ Распознаю афишу... Подожди пару секунд.');
+  
+  try {
+    const { data: { text } } = await uOCR(file, 'rus+eng');
+    console.log('Текст с афиши:', text);
+    
+    let foundDate = '';
+    const dateMatch = text.match(/(\d{1,2})[.\s](0?[1-9]|1[0-2])[.\s]?(\d{4})?/);
+    
+    if(dateMatch) {
+      const day = dateMatch[1].padStart(2, '0');
+      const month = dateMatch[2].padStart(2, '0');
+      const year = dateMatch[3] || new Date().getFullYear();
+      foundDate = `${year}-${month}-${day}T20:00`; 
+    }
+    
+    let foundTitle = '';
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 3);
+    if(lines.length > 0) {
+      foundTitle = lines[0].slice(0, 30);
+    }
+
+    openAddStandupModal(foundDate, foundTitle);
+    
+  } catch(e) {
+    console.error(e);
+    toast('Не удалось распознать, впиши вручную', 'err');
+    openAddStandupModal();
+  }
+}
+
+function deleteStandup(id) {
+  if(!confirm('Удалить это выступление?')) return;
+  state.oneTime = (state.oneTime || []).filter(o => o.id !== id);
+  saveState(); 
+  renderStandup(); 
+  renderCalendar();
+  toast('Удалено', 'err');
+}
+
+function openAddJokeModal(){
+  openModal({
+    title: 'Новая шутка',
+    body: `
+      <label>Краткий заголовок</label>
+      <input name="title" placeholder="Например: про грейс-период" required>
+      <label>Текст шутки</label>
+      <textarea name="text" placeholder="Вставить панчлайн..." required></textarea>
+      <label>Теги (через пробел)</label>
+      <input name="tags" placeholder="долги банк">
+    `,
+    submitText: 'Сохранить шутку',
+    onSubmit: data => {
+      if(!state.jokes) state.jokes = [];
+      state.jokes.push({
+        id: 'j_'+Date.now(),
+        title: data.title,
+        text: data.text,
+        tags: data.tags.split(/\s+/).filter(Boolean),
+        date: new Date().toISOString()
+      });
+      saveState(); renderStandup(); toast('Шутка записана ✅');
+    }
+  });
+}
+async function renderScreens(){
+  const screens = state.screens.slice().reverse();
+  const todayStr = new Date().toDateString();
+  const todaySpends = state.spends.filter(s => new Date(s.date).toDateString() === todayStr);
+  const todayTotal = todaySpends.reduce((s,x)=>s+Math.abs(x.amount),0);
+  const limit = dailyLimit();
+  const overLimit = todayTotal > limit;
+
+    const balanceHtml = state.debts.filter(d=>d.current>0 || d.isDebit).map(d=>{
+    const b = state.balances[d.id];
+    return `
+      <div class="balance-card">
+        <div class="n">${esc(d.name)}</div>
+        <div class="v" style="color:${d.color}">${b ? fmt(b.amount) : '—'}</div>
+        <div class="d">${b ? 'обновлено ' + fmtDate(b.updatedAt) : 'нет данных'}</div>
+      </div>`;
+  }).join('');
+
+  const spendsTodayHtml = todaySpends.length ? todaySpends.map(s=>`
+    <div class="cal-item">
+      <div class="cal-date c-payment"><div class="d">${Math.abs(s.amount).toFixed(0)}</div><div class="m">₽</div></div>
+      <div class="cal-body">
+        <div class="cal-title">${esc(s.merchant||'—')}</div>
+        <div class="cal-sub">
+          <span class="spend-cat cat-${s.category}">${categoryLabel(s.category)}</span>
+          ${s.note ? ' · ' + esc(s.note) : ''}
+        </div>
+      </div>
+      <button class="btn ghost sm" onclick="deleteSpend('${s.id}')">🗑</button>
+    </div>`).join('') : '<div class="muted small">Сегодня трат нет</div>';
+
+  const screensHtml = screens.length ? (await Promise.all(screens.slice(0,10).map(async s=>{
+    const rec = await idbGet(s.id);
+    const url = rec ? URL.createObjectURL(rec.blob) : '';
+    return `
+      <div class="screen-card">
+        ${url ? `<img src="${url}" class="screen-thumb" alt="">` : '<div class="screen-thumb"></div>'}
+        <div class="screen-info">
+          <div class="t">${esc(s.name)}</div>
+          <div class="s">${fmtDate(s.addedAt)} · ${(s.size/1024).toFixed(0)} КБ${s.parsed ? ' · распознан' : ''}</div>
+        </div>
+        <button class="btn ghost sm" onclick="openScreen('${s.id}')">👁</button>
+        <button class="btn ghost sm" onclick="deleteScreen('${s.id}')">🗑</button>
+      </div>`;
+  }))).join('') : '<div class="muted small">Скринов пока нет</div>';
+
+  $('#legacy-screens').innerHTML = `
+        <div class="card">
+      <h3>📸 Загрузить скрин</h3>
+      <button class="btn success" style="width:100%;margin-bottom:.8rem" onclick="startOcrWizard()">✨ Запустить мастер загрузки</button>
+      <div class="drop-zone" id="dropZone">
+        <div class="ico">📷</div>
+        <div class="t">Нажми или перетащи скрин</div>
+        <div class="s">Можно несколько сразу · JPG/PNG</div>
+      </div>
+      <input type="file" id="screenFile" accept="image/*" multiple hidden>
+      <div id="ocrStatus" class="muted small"></div>
+    </div>
+
+    <div class="card">
+      <h3>💳 Балансы карт</h3>
+      <div class="balance-grid">${balanceHtml}</div>
+    </div>
+
+    <div class="card">
+      <h3>Сегодня: траты</h3>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-num" style="color:${overLimit?'var(--p3)':'var(--p2)'}">${fmt(todayTotal)}</div>
+          <div class="stat-lbl">Потрачено</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" style="color:var(--p1)">${fmtN(limit)} ₽</div>
+          <div class="stat-lbl">Лимит/день</div>
+        </div>
+      </div>
+      ${overLimit ? '<div class="alert risk" style="margin-top:.6rem"><div class="alert-icon">⚠️</div><div><div class="alert-title">Перебор лимита</div><div class="alert-sub">Превышение на ' + fmt(todayTotal-limit) + '</div></div></div>' : ''}
+      <div style="margin-top:.6rem">${spendsTodayHtml}</div>
+      <button class="btn ghost" style="margin-top:.6rem;width:100%" onclick="openAddSpendModal()">+ Добавить трату вручную</button>
+    </div>
+
+    <div class="card">
+      <h3>🗂 Последние скрины</h3>
+      ${screensHtml}
+    </div>
+  `;
+
+  const dz = $('#dropZone');
+  const fi = $('#screenFile');
+  if(dz && fi){
+    dz.onclick = () => fi.click();
+    dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
+    dz.ondragleave = () => dz.classList.remove('over');
+    dz.ondrop = e => {
+      e.preventDefault(); dz.classList.remove('over');
+      handleScreenFiles([...e.dataTransfer.files]);
+    };
+    fi.onchange = e => handleScreenFiles([...e.target.files]);
+  }
+}
+let wizardDebts = [];
+let wizardIndex = 0;
+
+function startOcrWizard() {
+  wizardDebts = state.debts.filter(d => d.current > 0 && !d.isDebit);
+  wizardIndex = 0;
+  if(wizardDebts.length === 0) {
+    toast('Нет активных долгов для обхода', 'err');
+    return;
+  }
+  showWizardStep();
+}
+
+function showWizardStep() {
+  if (wizardIndex >= wizardDebts.length) {
+    toast('Все карты обойдены ✅');
+    wizardDebts = []; 
+    renderAll();
+    return;
+  }
+  
+  const currentDebt = wizardDebts[wizardIndex];
+  
+  openModal({
+    title: `Мастер: Шаг ${wizardIndex + 1} из ${wizardDebts.length}`,
+    body: `
+      <div class="muted small" style="margin-bottom:.8rem">Осталось обойти карт: ${wizardDebts.length - wizardIndex}</div>
+      <div style="background:var(--bg);padding:1rem;border-radius:10px;border:1px solid var(--border);text-align:center">
+        <h3 style="margin:0 0 .5rem">${esc(currentDebt.name)}</h3>
+        <div class="muted small" style="margin-bottom:1rem">Загрузи все скрины для этой карты (можно выбрать сразу несколько).</div>
+        <input type="file" id="wizardFile" accept="image/*" multiple style="display:none">
+        <button type="button" class="btn primary" style="width:100%" onclick="document.getElementById('wizardFile').click()">📷 Выбрать скрины</button>
+      </div>
+      <div class="row" style="margin-top:1rem;justify-content:space-between">
+        <button type="button" class="btn success" style="flex:1" onclick="nextWizardStep()">Дальше (я загрузил всё) ➡️</button>
+        <button type="button" class="btn ghost sm" onclick="skipWizardStep()">Пропустить карту</button>
+      </div>
+    `,
+    submitText: 'Закрыть мастер',
+    onSubmit: () => {
+      wizardDebts = []; 
+      toast('Мастер завершен');
+    }
+  });
+
+  setTimeout(() => {
+    const inp = document.getElementById('wizardFile');
+    if(inp) {
+      inp.onchange = (e) => {
+        const files = [...e.target.files];
+        if(files.length > 0) {
+          handleScreenFiles(files, currentDebt.id); 
+        }
+      };
+    }
+  }, 100);
+}
+
+function nextWizardStep() {
+  wizardIndex++;
+  showWizardStep();
+}
+
+function skipWizardStep() {
+  wizardIndex++;
+  showWizardStep();
+}
+async function handleScreenFiles(files, forcedDebtId = null){
+  return toast('OCR отключён в тесте профилей','err');
+  const imgs = files.filter(f => f.type.startsWith('image/'));
+  if(!imgs.length) return;
+  const status = { set innerHTML(v){ const el = $('#ocrStatus'); if(el) el.innerHTML = v; } };
+
+  for(const file of imgs){
+    const id = 'sc_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+    status.innerHTML = `<span class="spinner"></span>Распознаю «${esc(file.name)}»…`;
+    try{
+      const { data:{ text } } = await uOCR(file, 'rus+eng', {
+        logger: m => {
+          if(m.status === 'recognizing text'){
+            status.innerHTML = `<span class="spinner"></span>«${esc(file.name)}» — ${Math.round(m.progress*100)}%`;
+          }
+        }
+      });
+      const parsed = parseOCRText(text);
+            const meta = {
+        id, name: file.name, size: file.size, mime: file.type,
+        addedAt: new Date().toISOString(),
+        ocrText: text, parsed,
+        forcedDebtId: forcedDebtId // Запоминаем карту, если мы в мастере
+      };
+      await idbPut({ id, blob: file });
+      state.screens.push(meta);
+      saveState();
+      status.innerHTML = `✅ «${esc(file.name)}» — распознано`;
+      openOcrConfirmModal(meta);
+      await new Promise(done => modalOnClose = done);
+    }catch(e){
+      console.error(e);
+      status.innerHTML = `❌ Ошибка на «${esc(file.name)}»: ${esc(e.message)}`;
+    }
+  }
+  renderScreens();
+  if(forcedDebtId && wizardDebts.length) showWizardStep();
+}
+
+function addManualBalRow(){
+  const container = document.getElementById('balContainer');
+  if(!container) return;
+  if(container.querySelector('.muted')) container.innerHTML = '';
+  const id = Date.now();
+  const div = document.createElement('div');
+  div.className = 'parsed-row';
+  div.innerHTML = `
+    <select name="balDebt_man_${id}" style="flex:1">
+      <option value="">— какая карта? —</option>
+      ${state.debts.filter(d=>d.current>0).map(d=>`
+        <option value="${d.id}">${esc(d.name)}</option>
+      `).join('')}
+    </select>
+    <input type="number" class="amt" name="balAmt_man_${id}" placeholder="Сумма" required>
+    <button type="button" class="btn ghost sm" onclick="this.parentElement.remove()">✕</button>
+  `;
+  container.appendChild(div);
+}
+function applyGlobalCard() {
+  const globalId = document.getElementById('globalCardSelect').value;
+  if(!globalId) {
+    toast('Сначала выбери карту в списке', 'err');
+    return;
+  }
+
+  // Меняем все выпадающие списки балансов
+  const balSelects = document.querySelectorAll('select[name^="balDebt_"]');
+  balSelects.forEach(sel => sel.value = globalId);
+
+  // Меняем все выпадающие списки кругов
+  const churnSelects = document.querySelectorAll('select[name^="churnDebt_"]');
+  churnSelects.forEach(sel => sel.value = globalId);
+
+  toast('Карта применена ко всем операциям ✅');
+}
+function openOcrConfirmModal(meta){
+  const p = meta.parsed || { balances:[], spends:[] };
+
+  const balRows = p.balances.map((b,i)=>`
+    <div class="parsed-row">
+      <select name="balDebt_${i}" style="flex:1">
+        <option value="">— какая карта? —</option>
+        ${state.debts.filter(d=>d.current>0).map(d=>`
+          <option value="${d.id}" ${b.matchedDebtId===d.id?'selected':''}>${esc(d.name)}</option>
+        `).join('')}
+      </select>
+      <input type="number" class="amt" name="balAmt_${i}" value="${Math.round(b.amount)}">
+      <button type="button" class="btn ghost sm" onclick="this.parentElement.remove()">✕</button>
+    </div>`).join('');
+
+  const spendRows = p.spends.map((s,i)=>{
+    const isChurnHtml = s.churnTool ? `
+      <div style="margin-top:.4rem;padding:.4rem;background:var(--bg);border-radius:8px;border:1px solid var(--p5)">
+        <label class="check" style="margin:0;padding:0;font-size:.8rem;display:flex;align-items:center;gap:.4rem">
+          <input type="checkbox" name="isChurn_${i}" onchange="document.getElementById('churnSelect_${i}').style.display = this.checked ? 'block' : 'none'; document.getElementById('spAmt_${i}').style.opacity = this.checked ? '0.5' : '1'">
+          🌀 Это круг <b>${s.churnTool === 'wb' ? 'WB' : 'Ozon'}</b> (${s.amount > 0 ? 'Возврат' : 'Списание'})
+        </label>
+        <div id="churnSelect_${i}" style="display:none;margin-top:.4rem">
+          <select name="churnDebt_${i}" style="font-size:.8rem;padding:.3rem;width:100%">
+            ${state.debts.filter(d=>d.churn).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    ` : '';
+
+    return `
+    <div class="parsed-row" style="flex-direction:column;align-items:stretch;gap:.4rem">
+      <div style="display:flex;gap:.5rem;align-items:center">
+        <input name="spMerchant_${i}" value="${esc(s.merchant||'')}" placeholder="магазин" style="flex:1">
+        <select name="spCat_${i}" style="width:120px">
+          ${['food','transport','phone','home','standup','other'].map(c=>`
+            <option value="${c}" ${s.category===c?'selected':''}>${categoryLabel(c)}</option>
+          `).join('')}
+        </select>
+        <input type="number" class="amt" id="spAmt_${i}" name="spAmt_${i}" value="${Math.round(s.amount)}">
+        <button type="button" class="btn ghost sm" onclick="this.parentElement.parentElement.remove()">✕</button>
+      </div>
+      ${isChurnHtml}
+    </div>`;
+  }).join('');
+
+  openModal({
+    title: 'Проверь распознанное',
+    submitText: 'Применить',
+    body: `
+      ${!meta.forcedDebtId ? '<div style="background:var(--bg);padding:.6rem;border-radius:8px;border:1px solid var(--border);margin-bottom:.8rem">' : '<div style="display:none">'}
+        <label style="margin-top:0">К какой карте относится этот скрин?</label>
+        <div class="row">
+          <select id="globalCardSelect" style="flex:1">
+            <option value="">— выбери карту —</option>
+            ${state.debts.filter(d=>d.current>0).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn ghost sm" onclick="applyGlobalCard()">Применить ко всем</button>
+        </div>
+      </div>
+
+      <div class="muted small">Скрин: <b>${esc(meta.name)}</b></div>
+
+      <div style="margin-top:.8rem;display:flex;justify-content:space-between;align-items:center">
+        <b>💳 Балансы</b>
+        <button type="button" class="btn ghost sm" onclick="addManualBalRow()">+ Вручную</button>
+      </div>
+      <div id="balContainer">
+        ${balRows || '<div class="muted small" style="margin-top:.6rem">Балансы не найдены</div>'}
+      </div>
+
+      ${spendRows ? `
+        <div style="margin-top:.8rem"><b>💸 Траты и круги</b></div>
+        <div class="muted small" style="margin-bottom:.5rem;color:var(--p4)">⚠️ Если это круги Ozon/WB, отмечай галочку только на <b>Возврате</b> (положительной сумме), чтобы не задвоить прогресс.</div>
+        ${spendRows}
+      ` : '<div class="muted small" style="margin-top:.6rem">Траты не найдены</div>'}
+
+      <details style="margin-top:.8rem">
+        <summary class="muted small" style="cursor:pointer">Показать сырой текст OCR</summary>
+        <div class="ocr-preview ocr-raw">${esc(meta.ocrText||'')}</div>
+      </details>
+    `,
+    onSubmit: data => {
+      let applied = 0;
+
+      Object.keys(data).forEach(k => {
+        if(k.startsWith('balDebt_')){
+          const suffix = k.replace('balDebt_', '');
+          const debtId = data[k];
+          const amt = Number(data[`balAmt_${suffix}`]);
+          if(debtId && amt > 0){
+            state.balances[debtId] = { amount: amt, updatedAt: new Date().toISOString() };
+            applied++;
+          }
+        }
+      });
+
+            p.spends.forEach((s,i)=>{
+        const m = data[`spMerchant_${i}`];
+        const c = data[`spCat_${i}`];
+        const a = Number(data[`spAmt_${i}`]);
+        const isChurn = data[`isChurn_${i}`] === 'on';
+
+        if(isChurn){
+          const debtId = data[`churnDebt_${i}`];
+          const d = state.debts.find(x => x.id === debtId);
+          if(d && d.churn){
+            const amt = Math.abs(a);
+            d.churn.rounds.push({
+              id: 'c_ocr_'+Date.now()+'_'+i,
+              date: new Date().toISOString(),
+              amount: amt,
+              tool: s.churnTool || 'ozon',
+              note: 'Из OCR'
+            });
+            d.churn.coveredAmount = (d.churn.coveredAmount || 0) + amt;
+            sendToSheets(`Круг (OCR ${(s.churnTool || 'ozon').toUpperCase()})`, d.name, amt, 'Из скрина');
+            applied++;
+          }
+        } else if(a){
+          state.spends.push({
+            id: 'sp_'+Date.now()+'_'+i,
+            date: new Date().toISOString(),
+            amount: a,
+            merchant: m || '—',
+            category: c || 'other',
+            screenId: meta.id
+          });
+          sendToSheets('Трата (OCR)', m || '—', Math.abs(a), c || '');
+          applied++;
+        }
+      });
+            
+      saveState(); renderAll();
+      toast(`Применено записей: ${applied}`);
+    }
+  });
+}
+
+async function openScreen(id){
+  const rec = await idbGet(id);
+  if(!rec) return;
+  const url = URL.createObjectURL(rec.blob);
+  openModal({
+    title: 'Скрин',
+    submitText: 'Закрыть',
+    body: `<img src="${url}" style="width:100%;border-radius:10px">`,
+    onSubmit: () => {}
+  });
+}
+
+async function deleteScreen(id){
+  if(!confirm('Удалить скрин?')) return;
+  await idbDelete(id);
+  state.screens = state.screens.filter(s=>s.id!==id);
+  saveState(); renderScreens();
+  toast('Удалено', 'err');
+}
+
+function deleteSpend(id){
+  state.spends = state.spends.filter(s=>s.id!==id);
+  saveState(); renderScreens();
+}
+
+function openAddSpendModal(){
+  openModal({
+    title: 'Ручная трата',
+    body: `
+      <label>Сумма, ₽ (минус для траты)</label>
+      <input type="number" name="amount" value="-100" required autofocus step="any">
+      <label>Магазин / комментарий</label>
+      <input name="merchant" placeholder="Пятёрочка">
+      <label>Категория</label>
+      <select name="category">
+        ${['food','transport','phone','home','standup','other'].map(c=>`
+          <option value="${c}">${categoryLabel(c)}</option>
+        `).join('')}
+      </select>
+    `,
+    onSubmit: data => {
+      const a = Number(data.amount);
+      if(!a) return false;
+      state.spends.push({
+        id: 'sp_'+Date.now(),
+        date: new Date().toISOString(),
+        amount: a,
+        merchant: data.merchant||'—',
+        category: data.category||'other'
+      });
+      saveState(); renderAll();
+      sendToSheets('Трата', data.merchant || '—', Math.abs(a), data.category || '');
+      toast('Трата записана');
+    }
+  });
+}
+
+/* ============================================================
+   RENDER — NOTES
+============================================================ */
+function renderNotes(){
+  const allTags = [...new Set(state.notes.flatMap(n=>n.tags||[]))];
+  const filtered = state.notes.filter(n=>{
+    if(notesTag && !(n.tags||[]).includes(notesTag)) return false;
+    if(notesQuery){
+      const q = notesQuery.toLowerCase();
+      return (n.title||'').toLowerCase().includes(q) || (n.text||'').toLowerCase().includes(q);
+    }
+    return true;
+  }).reverse();
+
+  const tagChips = allTags.map(t=>`<span class="tag ${notesTag===t?'active':''}" onclick="toggleTag('${esc(t)}')">${esc(t)}</span>`).join('');
+  const list = filtered.map(n=>`
+    <div class="note">
+      <div class="note-title">${esc(n.title||'Без названия')}</div>
+      <div class="note-meta">${n.date||''}</div>
+      <div class="note-text">${esc(n.text||'')}</div>
+      <div>${(n.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="row" style="margin-top:.5rem">
+        <button class="btn ghost sm" onclick="editNote('${n.id}')">✏️</button>
+        <button class="btn danger sm" onclick="deleteNote('${n.id}')">🗑</button>
+      </div>
+    </div>`).join('') || '<div class="muted small">Заметок нет</div>';
+
+  $('#legacy-notes').innerHTML = `
+    <div class="card">
+      <h3>Новая заметка</h3>
+      <label>Заголовок</label><input id="noteTitle" placeholder="Например: про долги">
+      <label>Текст</label><textarea id="noteText" placeholder="Что здесь смешного?"></textarea>
+      <label>Теги (через пробел)</label><input id="noteTags" placeholder="долги бариста кредит">
+      <button class="btn success" style="margin-top:.7rem;width:100%" onclick="saveNote()">Сохранить</button>
+    </div>
+
+    <div class="card">
+      <h3>Поиск</h3>
+      <input id="notesSearch" placeholder="Поиск" value="${esc(notesQuery)}"
+        oninput="notesQuery=this.value;renderNotes();setTimeout(()=>{const i=document.getElementById('notesSearch');i.focus();i.setSelectionRange(i.value.length,i.value.length);},0)">
+      <div style="margin-top:.5rem">${tagChips}</div>
+    </div>
+
+    <div class="card">
+      <h3>Заметки (${filtered.length})</h3>
+      ${list}
+    </div>
+  `;
+}
+
+/* ============================================================
+   ACTIONS
+============================================================ */
+function openPayModal(debtId){
+  const d = state.debts.find(x=>x.id===debtId);
+  if(!d) return;
+  openModal({
+    title: 'Платёж: ' + d.name,
+    body: `
+      <div class="muted small">Остаток: <b>${fmt(dynCurrent(d))}</b></div>
+      <label>Сумма, ₽</label>
+      <input type="number" name="amount" value="${d.planPayment||d.minPayment||''}" min="1" step="any" required autofocus>
+      <div class="row" style="margin-top:.6rem">
+        ${d.minPayment?`<button type="button" class="btn ghost sm" onclick="this.form.amount.value=${d.minPayment}">Мин. ${fmtN(d.minPayment)}</button>`:''}
+        <button type="button" class="btn ghost sm" onclick="this.form.amount.value=${Math.ceil(dynCurrent(d)+accruedInterest(d))}">Всё (${fmtN(Math.ceil(dynCurrent(d)+accruedInterest(d)))})</button>
+      </div>
+      <label>Заметка</label>
+      <input name="note" placeholder="Например: с ЗП">
+      ${d.rate>0 ? `<label>Остаток по банку после платежа (если знаешь)</label>
+      <input type="number" name="bank" min="0" step="any" placeholder="Иначе посчитаю с процентами">` : ''}
+    `,
+    submitText: 'Внести',
+    onSubmit: data => {
+      const amt = Number(data.amount);
+      if(!amt || amt<=0) return false;
+
+      const bank = data.bank === undefined || data.bank === '' ? null : Number(data.bank);
+      applyPayment(d, amt, data.note||'', bank, false);
+      saveState(); renderAll();
+      sendToSheets('Платёж', d.name, amt, data.note || '');
+      toast(`Платёж ${fmt(amt)} по «${d.name}»`);
+    }
+  });
+}
+
+function undoPayment(paymentId){
+  const p = state.payments.find(x=>x.id===paymentId);
+  if(!p) return;
+  if(!confirm(`Отменить платёж ${fmt(p.amount)}?`)) return;
+  const d = state.debts.find(x=>x.id===p.debtId);
+  if(d){
+    const later = state.payments.slice(state.payments.indexOf(p)+1).some(x=>x.debtId===p.debtId);
+    if(p.prev && !later) Object.assign(d, p.prev); // последний платёж: вернуть всё как было
+    else {
+      d.current = dynCurrent(d) + p.amount;
+      if(d.dailyRate){ d.baseAmount = d.current; d.baseDate = ymd(today()); }
+    }
+    if(p.fromReserve){
+      state.reserve.balance += p.amount;
+      if(later) d.reservedAmount = (d.reservedAmount || 0) + p.amount;
+      state.reserve.log.push({ id:'r_'+Date.now(), date:new Date().toISOString(), type:'in', amount:p.amount, debtId:null, note:'отмена платежа' });
+    }
+    if(p.paidCycle && Array.isArray(d.paidCycles)){
+      d.paidCycles = d.paidCycles.filter(c => c !== p.paidCycle);
+    }
+  }
+  state.payments = state.payments.filter(x=>x.id!==paymentId);
+  saveState(); renderAll();
+  toast('Платёж отменён', 'err');
+}
+
+function openAddDebtModal(){
+  openModal({
+    title: 'Новый долг',
+    body: `
+      <label>Название</label><input name="name" required>
+      <div class="grid2">
+        <div><label>Сумма, ₽</label><input type="number" name="amount" min="1" required step="any"></div>
+        <div><label>Ставка, %</label><input type="number" name="rate" value="0" min="0" step="any"></div>
+      </div>
+      <div class="grid2">
+        <div><label>Мин. платёж</label><input type="number" name="minPayment" value="0" min="0" step="any"></div>
+        <div><label>Приоритет</label><input type="number" name="priority" value="${state.debts.length+1}" min="1"></div>
+      </div>
+      <div class="grid2">
+        <div><label>День платежа</label><input type="number" name="dueDay" min="1" max="31"></div>
+        <div><label>День выписки</label><input type="number" name="statementDay" min="1" max="31"></div>
+      </div>
+    `,
+    onSubmit: data => {
+      const amt = Number(data.amount);
+      if(!amt || amt<=0) return false;
+      state.debts.push({
+        id: 'd_'+Date.now(), name: data.name,
+        initial: amt, current: amt,
+        rate: Number(data.rate)||0, minPayment: Number(data.minPayment)||0,
+        dueDay: data.dueDay?Number(data.dueDay):null,
+        statementDay: data.statementDay?Number(data.statementDay):null,
+        priority: Number(data.priority)||99,
+        color: '#'+Math.floor(Math.random()*16777215).toString(16).padStart(6,'0'),
+        note: ''
+      });
+      saveState(); renderAll(); toast('Долг добавлен');
+    }
+  });
+}
+
+function openEditDebtModal(debtId){
+  const d = state.debts.find(x=>x.id===debtId);
+  if(!d) return;
+  openModal({
+    title: 'Изменить: ' + d.name,
+    body: `
+      <label>Название</label><input name="name" value="${esc(d.name)}" required>
+      <div class="grid2">
+        <div><label>Текущий остаток</label><input type="number" name="current" value="${Math.round(dynCurrent(d)*100)/100}" min="0" step="any"></div>
+        <div><label>Начальная сумма</label><input type="number" name="initial" value="${d.initial}" min="1" step="any"></div>
+      </div>
+      <div class="grid2">
+        <div><label>Ставка, %</label><input type="number" name="rate" value="${d.rate}" min="0" step="any"></div>
+        <div><label>Мин. платёж</label><input type="number" name="minPayment" value="${d.minPayment}" min="0" step="any"></div>
+      </div>
+      <div class="grid2">
+        <div><label>День платежа</label><input type="number" name="dueDay" value="${d.dueDay||''}" min="1" max="31"></div>
+        <div><label>Приоритет</label><input type="number" name="priority" value="${d.priority}" min="1"></div>
+      </div>
+      <div class="grid2">
+        <div><label>День выписки</label><input type="number" name="statementDay" value="${d.statementDay||''}" min="1" max="31"></div>
+        <div><label>Последние 4 цифры карт</label><input name="last4" value="${esc((d.last4||[]).join(' '))}" placeholder="через пробел"></div>
+      </div>
+      <label>Заметка</label>
+      <input name="note" value="${esc(d.note||'')}">
+      <button type="button" class="btn danger" style="margin-top:.9rem;width:100%" onclick="deleteDebt('${d.id}')">Удалить</button>
+    `,
+    onSubmit: data => {
+      d.name = data.name;
+      const cur = Math.max(0, Number(data.current)||0);
+      if(Math.abs(cur - dynCurrent(d)) > 0.01){
+        d.current = cur; d.balanceDate = ymd(today());
+        if(d.dailyRate){ d.baseAmount = cur; d.baseDate = ymd(today()); }
+      }
+      d.statementDay = data.statementDay?Number(data.statementDay):null;
+      d.last4 = data.last4.split(/[\s,]+/).filter(Boolean);
+      d.initial = Math.max(1, Number(data.initial)||1);
+      d.rate = Number(data.rate)||0;
+      d.minPayment = Number(data.minPayment)||0;
+      d.dueDay = data.dueDay?Number(data.dueDay):null;
+      d.priority = Number(data.priority)||99;
+      d.note = data.note||'';
+      saveState(); renderAll(); toast('Изменено · проверь статус');
+    }
+  });
+}
+
+function deleteDebt(id){
+  if(!confirm('Удалить долг и всю историю?')) return;
+  state.debts = state.debts.filter(x=>x.id!==id);
+  state.payments = state.payments.filter(p=>p.debtId!==id);
+  saveState(); renderAll(); closeModal(); toast('Удалено', 'err');
+}
+
+function calcShiftPreview(){
+  const h = +$('#calcHours').value || 0;
+  const r = +$('#calcRate').value || 0;
+  const s = +$('#calcSales').value || 0;
+  const bonus = s*0.03;
+  const total = h*r + bonus;
+  const el = $('#calcResult');
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div class="muted small">Доход за смену</div>
+    <div style="font-size:1.4rem;font-weight:800;color:var(--p2)">${fmt(total)}</div>
+    <div class="muted small">Ставка: ${fmt(h*r)} · Бонус 3%: ${fmt(bonus)}</div>
+  `;
+}
+
+function logShift(){
+  const h = +$('#calcHours').value || 0;
+  const r = +$('#calcRate').value || 0;
+  const s = +$('#calcSales').value || 0;
+  if(h<=0 || r<=0) return toast('Укажи часы и ставку', 'err');
+  const total = h*r + s*0.03;
+  state.shifts.push({ id:'s_'+Date.now(), date:new Date().toISOString(), hours:h, rate:r, sales:s, total });
+  saveState(); renderIncome(); toast(`Смена: ${fmt(total)}`);
+}
+
+function updateIncome(v){ state.budget.monthlyIncome = Math.max(0, Number(v)||0); saveState(); renderAll(); }
+function updateExpense(id, v){
+  const e = state.budget.expenses.find(x=>x.id===id);
+  if(!e) return;
+  e.amount = Math.max(0, Number(v)||0);
+  saveState(); renderAll();
+}
+
+function toggleMic(i, val){
+  const key = getWeekKey();
+  if(!state.standup.openMics[key]) state.standup.openMics[key] = [false,false,false,false];
+  state.standup.openMics[key][i] = val;
+  saveState(); renderStandup();
+}
+function updateMaterial(v){
+  state.standup.materialMinutes = Math.max(0, Number(v)||0);
+  saveState(); renderStandup();
+}
+
+function saveNote(){
+  const title = $('#noteTitle').value.trim();
+  const text = $('#noteText').value.trim();
+  const tags = $('#noteTags').value.split(/\s+/).filter(Boolean);
+  if(!title && !text) return toast('Добавь заголовок или текст', 'err');
+  state.notes.push({ id:'n_'+Date.now(), title, text, tags, date: new Date().toLocaleDateString('ru-RU') });
+  saveState(); renderNotes(); toast('Изменено · проверь статус');
+}
+function editNote(id){
+  const n = state.notes.find(x=>x.id===id);
+  if(!n) return;
+  openModal({
+    title: 'Редактировать',
+    body: `
+      <label>Заголовок</label><input name="title" value="${esc(n.title||'')}">
+      <label>Текст</label><textarea name="text">${esc(n.text||'')}</textarea>
+      <label>Теги</label><input name="tags" value="${esc((n.tags||[]).join(' '))}">
+    `,
+    onSubmit: data => {
+      n.title = data.title; n.text = data.text;
+      n.tags = data.tags.split(/\s+/).filter(Boolean);
+      saveState(); renderNotes(); toast('Изменено · проверь статус');
+    }
+  });
+}
+function deleteNote(id){
+  if(!confirm('Удалить заметку?')) return;
+  state.notes = state.notes.filter(x=>x.id!==id);
+  saveState(); renderNotes(); toast('Удалено', 'err');
+}
+function toggleTag(tag){ notesTag = (notesTag === tag) ? '' : tag; renderNotes(); }
+
+/* ============================================================
+   MODAL
+============================================================ */
+let modalSubmitHandler = null;
+let modalOnClose = null;
+function openModal({title, body, submitText='Сохранить', onSubmit}){
+  $('#modalTitle').textContent = title;
+  $('#modalBody').innerHTML = body;
+  $('#modalSubmit').textContent = submitText;
+  modalSubmitHandler = onSubmit;
+  $('#modal').classList.remove('hidden');
+  setTimeout(()=>{ const f = $('#modalBody input, #modalBody textarea'); if(f) f.focus(); }, 60);
+}
+function closeModal(){
+  $('#modal').classList.add('hidden'); modalSubmitHandler = null;
+  const cb = modalOnClose; modalOnClose = null;
+  if(cb) cb();
+}
+$('#modalForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  if(!modalSubmitHandler) return closeModal();
+  if(!uDBGuard())return;
+  const data = Object.fromEntries(new FormData(e.target));
+  const handler = modalSubmitHandler;
+  // мастер открывает следующее окно сам, поэтому закрываем только своё
+  if(handler(data) !== false && modalSubmitHandler === handler) closeModal();
+});
+$('#modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+
+/* ============================================================
+   TABS & THEME & EXPORT
+============================================================ */
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)uGo(b.dataset.tab)});
+
+function applyTheme(t, save){
+  document.documentElement.setAttribute('data-theme', t);
+  state.settings.theme = t;
+  $('#themeBtn').textContent = t==='dark' ? '☀️' : '🌙';
+  document.querySelector('meta[name=theme-color]').content = t==='dark' ? '#0e1116' : '#edf0f3';
+  if(save !== false) saveState();
+}
+$('#themeBtn').addEventListener('click', ()=>{ applyTheme(state.settings.theme === 'dark' ? 'light' : 'dark', true); });
+
+$('#exportBtn').addEventListener('click',uDBExport);
+$('#csvBtn').addEventListener('click', ()=>{
+  if(!uDBOwn())return;
+  const rows = [['Тип','Дата','Название','Сумма','Заметка']];
+  state.payments.forEach(p=>{
+    const d = state.debts.find(x=>x.id===p.debtId);
+    rows.push(['Платёж', p.date, d?d.name:'', p.amount, p.note||'']);
+  });
+  state.shifts.forEach(s=>{
+    rows.push(['Смена', s.date, `${s.hours}ч × ${s.rate}₽`, s.total, `Продажи: ${s.sales||0}`]);
+  });
+  state.spends.forEach(s=>{
+    rows.push(['Трата', s.date, s.merchant||'', s.amount, categoryLabel(s.category)]);
+  });
+  const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `debt-data-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('CSV экспортирован');
+});
+
+function renderAll(){
+  renderOverview();
+  renderDebts();
+  renderCalendar();
+  renderIncome();
+  renderStandup();
+  renderScreens();
+  renderNotes();
+  uRenderControl();
+  uRenderDB();
+}
+uDBInit();
+</script>
+</body>
+</html>
