@@ -273,6 +273,7 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
 
 .legal-register,.legal-summary{overflow-wrap:anywhere;min-width:0}.legal-entry{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--border)}.legal-entry-main{min-width:0;flex:1}.legal-entry h3{margin:0 0 6px;font-size:15px}.legal-entry .btn{flex-shrink:0}.legal-details{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.legal-source{margin:8px 0 0;white-space:pre-wrap}.legal-summary p,.legal-register p{line-height:1.55}.legal-register .section-label{flex-wrap:wrap}@media(max-width:480px){.legal-entry{gap:8px;flex-wrap:wrap}.legal-entry-main{flex-basis:100%}.legal-entry .btn{margin-top:4px}}
 @media(min-width:801px){.tab[data-tab="backlog"]{white-space:normal;line-height:1.2}.tab[data-tab="backlog"] .nav-ico{flex-shrink:0}}
+.event-links,.event-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px}.event-actions{flex-shrink:0;justify-content:flex-end;max-width:45%}.event-links a{white-space:normal;overflow-wrap:anywhere}.cal-body{min-width:0}
 </style>
 </head>
 <body>
@@ -1324,6 +1325,41 @@ function projectSeries(monthlyPayment){
   return { series, months, interest };
 }
 
+
+function publicEventUrl(v){
+  if(v==="")return "";
+  if(typeof v!=="string"||v.length>2048||!/^https:\/\//i.test(v)||/[\s\\<>"'\x00-\x1f\x7f]/u.test(v)||v.includes("#"))return void 0;
+  let u;try{u=new URL(v)}catch{return void 0}
+  if(u.protocol!=="https:"||u.username||u.password||u.port||u.hash||u.href.length>2048)return void 0;
+  const host=u.hostname.toLowerCase();
+  // Public-looking DNS names only, never numeric/IP literal, single-label, local or special-use hosts.
+  if(host.length>253||! /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(host)||
+    /(?:^|\.)(?:localhost|local|internal|intranet|lan|home|test|invalid|example|onion|arpa)$/.test(host))return void 0;
+  const authority=v.slice(8).split(/[/?#]/)[0];
+  if(authority.includes("@")||authority.includes("%")||! /^[A-Za-z0-9.\-\u0080-\uFFFF]+(?::443)?$/u.test(authority))return void 0;
+  const secretName=k=>{const n=k.toLowerCase().replace(/[^a-z0-9]/g,"");return /token|secret|password|passwd|passphrase|apikey|sessionid|signature|authorization|credential|jwt|recovery/.test(n)||/^(?:pwd|key|session|sig|auth|code|ticket|ticketid|invite|invitecode|resetcode|csrf)$/.test(n)||/(?:^|[_\-.])(?:key|code|ticket|invite|auth|sig|session)(?:$|[_\-.])/i.test(k)};
+  const unsafeValue=x=>/[\x00-\x1f\x7f\\<>"']/.test(x)||/https?:\/\//i.test(x)||/\bBearer\s|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b|-----BEGIN |[A-Za-z0-9_+/-]{100,}={0,2}/i.test(x);
+  const decode=x=>{try{let y=x;for(let i=0;i<4&&/%[0-9a-f]{2}/i.test(y);i++)y=decodeURIComponent(y);return /%[0-9a-f]{2}/i.test(y)?null:y}catch{return null}};
+  const path=decode(u.pathname);
+  if(path===null||unsafeValue(path)||path.split("/").some(part=>/^(?:token|secret|password|passwd|passphrase|apikey|session|authorization|auth|credential|recovery|reset|invite|jwt|resetpassword|passwordreset|magiclink|signin|authtoken|accesstoken|refreshtoken|invitecode)$/i.test(part.replace(/[_-]/g,"")))||
+    /^(?:t\.me|telegram\.me)$/.test(host)&&/^\/(?:\+|joinchat(?:\/|$))/i.test(path))return void 0;
+  for(const [key,value] of u.searchParams){
+    const k=decode(key),x=decode(value);
+    if(k===null||x===null||secretName(k)||unsafeValue(k)||unsafeValue(x)||/^(?:redirect(?:_?uri)?|return(?:_?url)?|next|target|url)$/i.test(k))return void 0;
+  }
+  return u.href;
+}
+
+function uEventLinks(row){
+  const links=[["eventUrl","Страница события"],["signupUrl","Регистрация"]].map(([key,label])=>{
+    const url=publicEventUrl(row?.[key]);if(!url)return "";
+    let host;try{host=new URL(url).hostname}catch{return ""}
+    return '<a class="btn ghost sm" style="text-decoration:none" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" title="'+esc(host)+'" aria-label="'+esc(label+' — '+host)+'">'+esc(label)+' ↗ <span class="muted small">'+esc(host)+'</span></a>';
+  }).filter(Boolean);
+  return links.length?'<div class="event-links">'+links.join('')+'</div>':'';
+}
+function uEventId(id){return typeof id==="string"&&/^evt_[a-zA-Z0-9_-]{1,110}$/.test(id)}
+function uEventEditButton(id){return uEventId(id)?'<button class="btn ghost sm" type="button" aria-label="Изменить выступление" onclick="openEditStandupModal(\''+id+'\')">Изменить</button>':''}
 function upcomingEvents(days = 90){
   const events = [];
   const start = today();
@@ -1373,7 +1409,7 @@ function upcomingEvents(days = 90){
   });
   (state.oneTime||[]).filter(o=>o.type==='standup').forEach(o=>{
     const when = new Date(o.date); when.setHours(0,0,0,0);
-    if(when >= start && when <= end) events.push({ date:when, title:o.name, cls:'c-statement', type:'standup' });
+    if(when >= start && when <= end) events.push({ date:when, title:o.name, cls:'c-statement', type:'standup', eventId:o.id, eventUrl:o.eventUrl, signupUrl:o.signupUrl });
   });
   return events.sort((a,b)=>a.date-b.date);
 }
@@ -1868,6 +1904,7 @@ function renderOverview(){
           <div style="flex:1;min-width:0">
             <div class="alert-title">${esc(next.title)}</div>
             <div class="alert-sub">${fmtDate(next.date)} · ${dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:dd===0?'сегодня':'просрочено'}</div>
+            ${next.type==="standup"?uEventLinks(next)+uEventEditButton(next.eventId):""}
           </div>
           ${canPay ? `<button class="btn primary sm" onclick="openPayModal('${next.debtId}')">Внести</button>` : ''}
         </div>`;
@@ -2001,6 +2038,7 @@ function renderCalendar(){
       <div class="cal-body">
         <div class="cal-title">${esc(e.title)}</div>
         <div class="cal-sub">${isToday?'сегодня':dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:'просрочено'}</div>
+        ${e.type==='standup'?uEventLinks(e)+uEventEditButton(e.eventId):''}
       </div>
     </div>`;
   }).join('');
@@ -2012,6 +2050,7 @@ function renderCalendar(){
         <div>
           <div class="alert-title">${esc(next.title)}</div>
           <div class="alert-sub">${fmtDate(next.date)} · ${daysUntil(next.date)>0?`через ${daysUntil(next.date)} ${plural(daysUntil(next.date),'день','дня','дней')}`:'сегодня'}</div>
+          ${next.type==='standup'?uEventLinks(next)+uEventEditButton(next.eventId):''}
         </div>
       </div>` : ''}
 
@@ -2299,8 +2338,9 @@ function renderStandup(){
       <div class="cal-body">
         <div class="cal-title">${esc(evt.name)}</div>
         <div class="cal-sub">${new Date(evt.date).toLocaleTimeString('ru-RU',{hour:'2-digit', minute:'2-digit'})}</div>
+        ${uEventLinks(evt)}
       </div>
-      <button class="btn ghost sm" onclick="deleteStandup('${evt.id}')">✕</button>
+      <div class="event-actions">${uEventEditButton(evt.id)}${uEventId(evt.id)?`<button class="btn ghost sm" aria-label="Удалить выступление" onclick="deleteStandup('${evt.id}')">✕</button>`:''}</div>
     </div>
   `).join('') : '<div class="muted small">Нет загруженных афиш.</div>';
 
@@ -2383,41 +2423,57 @@ function renderStandup(){
   sdz.onclick = () => sfi.click();
   sfi.onchange = e => { const f = e.target.files[0]; if(f) handleStandupPhoto(f); };
 }
-  function openAddStandupModal(dateVal = '', titleVal = '') {
-  openModal({
-    title: 'Новое выступление',
-    body: `
-      <label>Дата и время</label>
-      <input type="datetime-local" name="date" value="${dateVal}" required>
-      <label>Название / Место</label>
-      <input name="title" value="${esc(titleVal)}" placeholder="Например: Опен-мик в Stand-Up Club" required>
-    `,
-    submitText: 'Добавить в календарь',
-    onSubmit: data => {
-      if(!data.date || !data.title) return false;
-      
-      const evtDate = new Date(data.date);
-      if(isNaN(evtDate.getTime())) {
-        toast('Неверный формат даты', 'err');
-        return false;
-      }
 
-      if(!state.oneTime) state.oneTime = [];
-
-      state.oneTime.push({
-        id: 'evt_'+Date.now(),
-        name: '🎤 ' + data.title,
-        amount: 0,
-        date: evtDate.toISOString(),
-        type: 'standup'
-      });
-      
-      saveState(); 
-      renderStandup(); 
-      renderCalendar(); 
-      toast('Выступление добавлено ✅');
-    }
-  });
+function uEventDateLocal(iso){
+  const d=new Date(iso);if(!Number.isFinite(+d))return "";
+  return ymd(d)+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+}
+function uEventReadUrl(d,key,old){
+  const entered=typeof d[key]==="string"?d[key].trim():"",prior=old?.[key],existing=publicEventUrl(prior);
+  // Never disclose an invalid old link in the form. Empty leaves it unchanged; a safe new URL replaces it.
+  if(old&&Object.hasOwn(old,key)&&existing===void 0&&!entered)return {preserve:true};
+  const safe=publicEventUrl(entered);if(safe===void 0)return null;
+  return {value:safe};
+}
+function openAddStandupModal(dateVal='',titleVal=''){return uStandupModal(null,dateVal,titleVal)}
+function openEditStandupModal(id){
+ if(!uEventId(id)||!uDBGuard())return;
+ const matching=(state.oneTime||[]).filter(o=>o.id===id);
+ if(matching.length!==1||matching[0].type!=="standup")return;
+ return uStandupModal(matching[0]);
+}
+function uStandupModal(old,dateVal='',titleVal=''){
+ if(!uDBGuard())return;
+ if(old){dateVal=uEventDateLocal(old.date);titleVal=typeof old.name==="string"&&old.name.startsWith("🎤 ")?old.name.slice(3):old.name||"";}
+ const session=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
+ const urlInput=(key,label)=>{
+   const prior=old?.[key],safe=publicEventUrl(prior);
+   const blocked=old&&Object.hasOwn(old,key)&&safe===void 0;
+   return '<label>'+label+' (необязательно)</label><input name="'+key+'" type="url" inputmode="url" maxlength="2048" placeholder="https://…" value="'+esc(safe||"")+'">'+(blocked?'<p class="muted small">Старая ссылка скрыта как небезопасная. Введи новую HTTPS-ссылку для замены; пустое поле оставит старую без изменений.</p>':'');
+ };
+ openModal({
+   title:old?'Изменить выступление':'Новое выступление',
+   body:'<label>Дата и время (местное время устройства)</label><input type="datetime-local" name="date" value="'+esc(dateVal)+'" required>'+
+     '<label>Название / место</label><input name="title" maxlength="160" value="'+esc(titleVal)+'" placeholder="Например: Опен-мик в Stand-Up Club" required>'+
+     urlInput("eventUrl","Страница события")+urlInput("signupUrl","Ссылка на регистрацию")+
+     '<p class="muted small">Только публичные HTTPS-ссылки. Не вставляй персональные приглашения, ссылки с паролями или токенами. Пустое поле удаляет обычную сохранённую ссылку.</p>',
+   submitText:old?'Сохранить':'Добавить в календарь',
+   onSubmit:d=>{
+     if(session!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()||old&&!(state.oneTime||[]).includes(old)){toast('Профиль или событие изменились. Открой заново.','err');return false}
+     if(old&&(state.oneTime||[]).filter(o=>o.id===old.id).length!==1){toast('Найден повтор ID. Не изменено.','err');return false}
+     const title=String(d.title||"").trim(),evtDate=new Date(d.date);
+     if(!title||title.length>160||!d.date||!Number.isFinite(+evtDate)||uEventDateLocal(evtDate.toISOString())!==d.date){toast('Проверь название, дату и время','err');return false}
+     const e=uEventReadUrl(d,"eventUrl",old),r=uEventReadUrl(d,"signupUrl",old);
+     if(!e||!r){toast('Нужна публичная HTTPS-ссылка без токенов, секретов и локальных адресов','err');return false}
+     const row=old||{id:'evt_'+(crypto.randomUUID?.()||Date.now()),amount:0,type:'standup'};
+     // Preserve second/millisecond precision and raw date if the displayed minute did not change.
+     row.date=old&&uEventDateLocal(old.date)===d.date?old.date:evtDate.toISOString();
+     if(!old||title!==String(titleVal))row.name="🎤 "+title;
+     for(const [key,result] of [["eventUrl",e],["signupUrl",r]])if(!result.preserve){if(result.value)row[key]=result.value;else delete row[key]}
+     if(!old){if(!state.oneTime)state.oneTime=[];state.oneTime.push(row);}
+     saveState();renderStandup();renderCalendar();toast(old?'Изменено · проверь статус':'Выступление добавлено · проверь статус');
+   }
+ });
 }
 
 async function handleStandupPhoto(file) {
@@ -2454,8 +2510,9 @@ async function handleStandupPhoto(file) {
 }
 
 function deleteStandup(id) {
+  if(!uDBGuard()||!uEventId(id)||(state.oneTime||[]).filter(o=>o.id===id&&o.type==='standup').length!==1||(state.oneTime||[]).filter(o=>o.id===id).length!==1)return;
   if(!confirm('Удалить это выступление?')) return;
-  state.oneTime = (state.oneTime || []).filter(o => o.id !== id);
+  state.oneTime = (state.oneTime || []).filter(o => !(o.id === id&&o.type==='standup'));
   saveState(); 
   renderStandup(); 
   renderCalendar();
