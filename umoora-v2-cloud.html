@@ -297,7 +297,7 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
  <section class="panel" id="panel-standup"><div id="standup-tasks"></div><div id="legacy-standup"></div></section>
  <section class="panel" id="panel-life"></section>
  <section class="panel" id="panel-debts"><h1 class="legacy-title">Долги</h1><div id="legacy-debts"></div></section>
- <section class="panel" id="panel-income"><h1 class="legacy-title">Доход и бюджет</h1><div id="legacy-income"></div></section>
+ <section class="panel" id="panel-income"><h1 class="legacy-title">Доход и бюджет</h1><div id="u-income-journal"></div><div id="legacy-income"></div></section>
  <section class="panel" id="panel-calendar"><h1 class="legacy-title">Календарь</h1><div id="u-cal-tasks"></div><div id="legacy-calendar"></div></section>
  <section class="panel" id="panel-notes"><h1 class="legacy-title">Заметки</h1><div id="legacy-notes"></div></section>
  <section class="panel" id="panel-screens"><h1 class="legacy-title">Скриншоты</h1><p class="muted small">OCR и оригиналы файлов отключены для проверки изоляции профилей. Ручной учёт трат доступен.</p><div id="legacy-screens"></div></section>
@@ -562,6 +562,7 @@ function uDelete(id){
 }
 function uGo(tab){
  if(tab==='storage')uRenderDB();
+ if(tab==='income'&&uDBOwn()&&!uDBBusy&&!uIncomeJournal.pending)uIncomeLoad(uIncomeContext()?uIncomeJournal.month||uIncomeMonth():uIncomeMonth());
  const b=$$('.tab').find(b=>b.dataset.tab===tab);if(!b)return;
  $$('.tab').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
  $$('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+tab));
@@ -828,7 +829,7 @@ function saveState(){
  })
 }
 function uDBReset(){
- uDBEpoch++;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
+ uIncomeReset();uDBEpoch++;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
  modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';state=uDBBlank();uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
  applyTheme(state.settings.theme,false);renderAll();uGo('today');
 }
@@ -855,9 +856,9 @@ async function uDBLoad(uid,refresh=false){
   uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
   applyTheme(state.settings.theme||'dark',false);renderAll();
  }catch(e){if(epoch===uDBEpoch){uDBError='Загрузка не удалась: '+(e.message||'ошибка Firebase');if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
- finally{if(epoch===uDBEpoch){uDBBusy=false;uDBStatus()}}
+ finally{if(epoch===uDBEpoch){uDBBusy=false;uDBStatus();if(uDBOwn()&&document.getElementById("panel-income")?.classList.contains("active"))uIncomeLoad(uIncomeMonth())}}
 }
-function uDBRefresh(){const uid=uDBAuth?.currentUser?.uid;if(uid)uDBLoad(uid,true)}
+function uDBRefresh(){if(uIncomeJournal.pending){toast('Сначала проверь незавершённую запись в «Доход и бюджет»','err');return}const uid=uDBAuth?.currentUser?.uid;if(uid)uDBLoad(uid,true)}
 async function uDBChanged(user){
  const account=user&&!user.isAnonymous?user:null;
  if(account&&uDBAccount?.uid===account.uid&&uDBSession)return;
@@ -885,6 +886,7 @@ async function uDBLogin(){
  finally{uDBSignBusy=false;uDBStatus()}
 }
 async function uDBLogout(){
+ if(uIncomeJournal.pending){toast('Сначала проверь незавершённую запись дохода','err');return}
  if(!uDBAuth||uDBSignBusy||uDBBusy)return;
  if(uDBPending){toast('Дождись сохранения','err');return}
  if(uDBSession&&uDBError&&!confirm('Черновик не сохранён и будет потерян при выходе. Сначала скачай JSON. Всё равно выйти?'))return;
@@ -2015,7 +2017,93 @@ function renderCalendar(){
 /* ============================================================
    RENDER — INCOME
 ============================================================ */
+
+let uIncomeJournal={owner:null,epoch:null,rows:[],month:'',status:'idle',more:false,pending:null};
+const U_INCOME_ID=/^income_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+function uIncomeMonth(){return uToday().slice(0,7)}
+function uIncomeReset(){uIncomeJournal={owner:null,epoch:null,rows:[],month:'',status:'idle',more:false,pending:null};uIncomeRender()}
+function uIncomeContext(j=uIncomeJournal){return j===uIncomeJournal&&uDBOwn()&&uDBProfile===j.owner&&uDBEpoch===j.epoch}
+function uIncomeCollection(owner){return uDBFirestore.collection('users').doc(owner).collection('umoora_v2_income')}
+function uIncomeDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v<'1900-01-01'||v>'2200-12-31')return false;const d=new Date(v+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===v}
+function uIncomeTitle(v){return typeof v==='string'&&v.length<=160&&!!v.trim()&&!/[\x00-\x1f]/.test(v)}
+function uIncomeMinor(v){if(typeof v!=='string'||!/^\d{1,10}(?:[.,]\d{1,2})?$/.test(v))return null;const p=v.replace(',','.').split('.'),n=Number(p[0])*100+Number((p[1]||'').padEnd(2,'0'));return Number.isSafeInteger(n)&&n>=1&&n<=100000000000?n:null}
+function uIncomeRow(id,d){
+ if(!U_INCOME_ID.test(id)||!d||d.kind!=='income'||!uIncomeDate(d.date)||!uIncomeTitle(d.title)||!Number.isSafeInteger(d.amountMinor)||d.amountMinor<1||d.amountMinor>100000000000)throw Error('Неизвестный формат дохода');
+ return {id,kind:'income',date:d.date,title:d.title,amountMinor:d.amountMinor};
+}
+function uIncomeMonthBounds(m){if(!/^\d{4}-\d{2}$/.test(m)||!uIncomeDate(m+'-01'))throw Error('Месяц');const d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);return [m+'-01',d.toISOString().slice(0,10)]}
+function uIncomeRub(minor){return (minor/100).toLocaleString('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:2,maximumFractionDigits:2})}
+function uIncomeRender(){
+ const el=document.getElementById('u-income-journal');if(!el)return;
+ const j=uIncomeJournal,own=uIncomeContext(j),ready=own&&j.status==='ready',busy=own&&['loading','saving'].includes(j.status);
+ const month=own&&j.month?j.month:uIncomeMonth(),rows=ready?j.rows:[],total=rows.reduce((n,r)=>n+r.amountMinor,0);
+ const shiftMonth=ready?state.shifts.filter(x=>x&&Number.isFinite(Date.parse(x.date))&&ymd(new Date(x.date)).slice(0,7)===month):[];
+ const shiftOk=ready&&shiftMonth.every(x=>typeof x.total==='number'&&Number.isFinite(x.total)&&x.total>=0&&Number.isSafeInteger(Math.round(x.total*100)));
+ const shiftMinor=shiftOk?shiftMonth.reduce((n,x)=>n+Math.round(x.total*100),0):0;
+ const combined=ready&&!j.more&&shiftOk&&Number.isSafeInteger(total+shiftMinor)?'<p><b>Всего за месяц (смены + прочие): '+esc(uIncomeRub(total+shiftMinor))+'</b><br><span class="muted small">Смены: '+esc(uIncomeRub(shiftMinor))+(uDBPending||uDBError?' · с учётом локального черновика':'')+'</span></p>':'';
+ const summary=ready?(j.more?'Показаны первые 500 записей; итог не подсчитан.':'Прочие доходы за месяц: '+uIncomeRub(total)):(busy?'Синхронизация…':own&&j.status==='error'?'Журнал недоступен. Проверь подключение или правила Firebase.':own&&j.status==='uncertain'?'Результат записи не подтверждён. Нажми «Проверить запись». Не добавляй её повторно.':'Загрузи журнал для просмотра.');
+ const list=rows.length?rows.map(r=>'<div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border)"><div style="min-width:0;overflow-wrap:anywhere"><span class="muted small">'+esc(r.date)+'</span><br>'+esc(r.title)+'</div><b style="white-space:nowrap;flex-shrink:0">'+esc(uIncomeRub(r.amountMinor))+'</b></div>').join(''):ready?'<div class="muted small">Нет записей за месяц.</div>':'';
+ el.innerHTML='<div class="card"><h3>Прочие доходы</h3><p class="muted small">Отдельно от заработка за смены. Записывай только реально полученные суммы, не учтённые в сменах. Не влияет на остатки по кредитам и плановый бюджет.</p><div class="row" style="gap:.5rem;flex-wrap:wrap"><label style="margin:0">Месяц <input type="month" id="u-income-month" value="'+esc(month)+'" '+(busy||j.pending?'disabled':'')+'></label><button class="btn ghost" '+(busy?'disabled':'')+' onclick="uIncomeRefresh()">'+(j.pending?'Проверить запись':'Обновить')+'</button><button class="btn success" '+(!ready||j.pending?'disabled':'')+' onclick="uIncomeAdd()">+ Доход</button><button class="btn ghost" '+(!ready||j.more?'disabled':'')+' onclick="uIncomeExport()">JSON за месяц</button></div><p role="status">'+esc(summary)+'</p>'+combined+'<div style="max-height:24rem;overflow:auto">'+list+'</div><p class="muted small">Независимый журнал: записи не удаляются и не перезаписываются. Экспорт этого журнала отдельный; общий резервный JSON содержит только прежние разделы.</p></div>';
+}
+async function uIncomeLoad(month=uIncomeMonth()){
+ if(!uDBOwn()||uDBBusy||!navigator.onLine)return;
+ let bounds;try{bounds=uIncomeMonthBounds(month)}catch{toast('Проверь месяц','err');return}
+ if(uIncomeJournal.pending)return uIncomeResolve();
+ const j={owner:uDBProfile,epoch:uDBEpoch,rows:[],month,status:'loading',more:false,pending:null};uIncomeJournal=j;uIncomeRender();
+ try{
+  const snap=await uIncomeCollection(j.owner).where('date','>=',bounds[0]).where('date','<',bounds[1]).orderBy('date','desc').limit(501).get({source:'server'});
+  if(!uIncomeContext(j))return;
+  const rows=snap.docs.map(d=>uIncomeRow(d.id,d.data()));
+  j.more=rows.length>500;j.rows=rows.slice(0,500);j.status='ready';
+ }catch{if(uIncomeContext(j)){j.rows=[];j.status='error'}}
+ finally{if(uIncomeContext(j))uIncomeRender()}
+}
+function uIncomeRefresh(){
+ if(uIncomeJournal.pending)return uIncomeResolve();
+ if(!navigator.onLine){toast('Нет сети','err');return}
+ return uIncomeLoad(document.getElementById('u-income-month')?.value||uIncomeMonth());
+}
+async function uIncomeResolve(){
+ const j=uIncomeJournal,p=j.pending;if(!p||!uIncomeContext(j)||!navigator.onLine)return;
+ j.status='loading';uIncomeRender();
+ try{
+  const snap=await uIncomeCollection(j.owner).doc(p.id).get({source:'server'});
+  if(!uIncomeContext(j))return;
+  if(snap.exists){const actual=uIncomeRow(snap.id,snap.data());if(JSON.stringify(actual)!==JSON.stringify(p))throw Error('Конфликт');toast('Доход сохранён')}
+  else toast('Запись не найдена в базе. Можно добавить снова.','err');
+  j.pending=null;return uIncomeLoad(j.month);
+ }catch{if(uIncomeContext(j)){j.status='uncertain';uIncomeRender()}}
+}
+function uIncomeAdd(){
+ const j=uIncomeJournal;if(!uDBGuard()||!uIncomeContext(j)||j.status!=='ready'||j.pending||!navigator.onLine){toast('Сначала загрузите журнал из облака','err');return}
+ openModal({title:'Учесть прочий доход',body:'<label>Источник / описание</label><input name="title" maxlength="160" required><label>Сумма, ₽</label><input name="amount" type="number" step="0.01" min="0.01" max="1000000000" required><label>Дата фактического получения</label><input name="date" type="date" required min="1900-01-01" max="2200-12-31"><p class="muted small">Запись неизменяемая. Не дублируй уже учтённую смену.</p>',submitText:'Записать',onSubmit:d=>{
+  if(!uIncomeContext(j)||!uDBGuard()||j.status!=='ready'||j.pending||!navigator.onLine)return false;
+  const amountMinor=uIncomeMinor(d.amount),title=d.title?.trim(),date=d.date;
+  if(!amountMinor||!uIncomeTitle(title)||!uIncomeDate(date)){toast('Проверь сумму, название и дату','err');return false}
+  if(!confirm('Записать доход '+uIncomeRub(amountMinor)+' · '+title+' · '+date+'?'))return false;
+  if(!crypto.randomUUID){toast('Обнови браузер для безопасной записи','err');return false}
+  const row={id:'income_'+crypto.randomUUID(),kind:'income',date,title,amountMinor};
+  j.pending=row;j.status='saving';uIncomeRender();uIncomeSave(j,row);
+ }});
+}
+async function uIncomeSave(j,row){
+ if(!uIncomeContext(j))return;
+ const doc=uIncomeCollection(j.owner).doc(row.id),{id,...data}=row;
+ try{
+  await uDBFirestore.runTransaction(async tx=>{if(!uIncomeContext(j)||!navigator.onLine)throw Error('Профиль изменён');const prior=await tx.get(doc);if(prior.exists)throw Error('ID занят');if(!uIncomeContext(j))throw Error('Профиль изменён');tx.set(doc,{...data,createdAt:firebase.firestore.FieldValue.serverTimestamp()})});
+ }catch{if(uIncomeContext(j)){j.status='uncertain';uIncomeRender()}return}
+ if(!uIncomeContext(j))return;
+ j.pending=null;toast('Доход сохранён');uIncomeLoad(row.date.slice(0,7));
+}
+window.addEventListener('beforeunload',e=>{if(uIncomeJournal.pending){e.preventDefault();e.returnValue=''}});
+function uIncomeExport(){
+ const j=uIncomeJournal;if(!uIncomeContext(j)||j.status!=='ready'||j.more)return;
+ const blob=new Blob([JSON.stringify({format:'umoora-income-journal-v1',month:j.month,records:j.rows},null,2)],{type:'application/json'}),a=document.createElement('a'),url=URL.createObjectURL(blob);
+ a.href=url;a.download='UMOORA-income-'+j.month+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
 function renderIncome(){
+  uIncomeRender();
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const monthShifts = state.shifts.filter(s => new Date(s.date) >= monthStart);
@@ -2055,7 +2143,7 @@ function renderIncome(){
     <div class="card">
       <h3>Этот месяц</h3>
       <div class="stats-grid">
-        <div class="stat"><div class="stat-num" style="color:var(--p2)">${fmt(monthTotal)}</div><div class="stat-lbl">Заработано</div></div>
+        <div class="stat"><div class="stat-num" style="color:var(--p2)">${fmt(monthTotal)}</div><div class="stat-lbl">За смены</div></div>
         <div class="stat"><div class="stat-num" style="color:var(--p1)">${monthShifts.length}</div><div class="stat-lbl">Смен</div></div>
         <div class="stat"><div class="stat-num" style="color:var(--p4)">${monthHours}ч</div><div class="stat-lbl">Часов</div></div>
         <div class="stat"><div class="stat-num" style="color:var(--p3)">${fmt(avgPerShift)}</div><div class="stat-lbl">Ср. смена</div></div>
