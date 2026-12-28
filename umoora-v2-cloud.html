@@ -653,7 +653,7 @@ function uLegalEdit(id=null,kind='event'){
  const old=matching.length===1?matching[0]:null,r=uLegalRead(old);
  if(id!==null&&!r)return;
  if(!Object.hasOwn(U_LEGAL_KINDS,kind))return;
- const v=r||{title:'',text:'',legalRecord:{kind,date:uToday(),source:'',status:'verify'}};
+ const v=r||{title:'',text:'',legalRecord:{kind,date:'',source:'',status:'verify'}};
  const owner=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
  openModal({
  title:r?'Изменить карточку':'Новая юридическая карточка',
