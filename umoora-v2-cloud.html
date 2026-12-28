@@ -272,13 +272,14 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
 .cloud-gate{width:min(420px,calc(100vw - 32px));padding:24px}.cloud-gate p{overflow-wrap:anywhere;margin:12px 0 20px}.cloud-gate button{width:100%;margin-top:8px}.cloud-gate button[hidden]{display:none}#mode-flag[data-state=err]{color:#ff8585;border-color:#ff8585}#mode-flag[data-state=wait]{color:#cfad77}#mode-flag[data-state=ok]{color:var(--p1)}@media(max-width:500px){#cloudAccount{font-size:11px;padding:5px}#csvBtn{display:none}.topbar .brand small{display:none}}
 
 .legal-register,.legal-summary{overflow-wrap:anywhere;min-width:0}.legal-entry{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--border)}.legal-entry-main{min-width:0;flex:1}.legal-entry h3{margin:0 0 6px;font-size:15px}.legal-entry .btn{flex-shrink:0}.legal-details{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.legal-source{margin:8px 0 0;white-space:pre-wrap}.legal-summary p,.legal-register p{line-height:1.55}.legal-register .section-label{flex-wrap:wrap}@media(max-width:480px){.legal-entry{gap:8px;flex-wrap:wrap}.legal-entry-main{flex-basis:100%}.legal-entry .btn{margin-top:4px}}
+@media(min-width:801px){.tab[data-tab="backlog"]{white-space:normal;line-height:1.2}.tab[data-tab="backlog"] .nav-ico{flex-shrink:0}}
 </style>
 </head>
 <body>
 
 <aside class="sidebar">
  <div class="sidebrand"><span class="logo-dot" aria-hidden="true"></span><div class="wordmark">UMOORA<small>ЛИЧНЫЙ ЦЕНТР</small></div></div>
- <nav id="tabs" class="tabs" aria-label="Навигация"><div class="navgroup">Центр</div><button class="tab active" data-tab="today" aria-current="page"><span class="nav-ico" aria-hidden="true">⌂</span>Сегодня</button><div class="navgroup">Направления</div><button class="tab" data-tab="legal"><span class="nav-ico" aria-hidden="true">§</span>Юристы</button><button class="tab" data-tab="finance"><span class="nav-ico" aria-hidden="true">₽</span>Финансы</button><button class="tab" data-tab="work"><span class="nav-ico" aria-hidden="true">↗</span>Заработок</button><button class="tab" data-tab="standup"><span class="nav-ico" aria-hidden="true">♪</span>Стендап</button><button class="tab" data-tab="life"><span class="nav-ico" aria-hidden="true">◉</span>Личное</button><div class="navgroup">Учёт</div><button class="tab" data-tab="debts"><span class="nav-ico" aria-hidden="true">≡</span>Долги</button><button class="tab" data-tab="income"><span class="nav-ico" aria-hidden="true">＋</span>Доход и бюджет</button><button class="tab" data-tab="calendar"><span class="nav-ico" aria-hidden="true">▦</span>Календарь</button><button class="tab" data-tab="notes"><span class="nav-ico" aria-hidden="true">▤</span>Заметки</button><button class="tab" data-tab="screens"><span class="nav-ico" aria-hidden="true">▧</span>Скрины</button><button class="tab" data-tab="storage"><span class="nav-ico" aria-hidden="true">▣</span>Хранилище</button></nav>
+ <nav id="tabs" class="tabs" aria-label="Навигация"><div class="navgroup">Центр</div><button class="tab active" data-tab="today" aria-current="page"><span class="nav-ico" aria-hidden="true">⌂</span>Сегодня</button><div class="navgroup">Направления</div><button class="tab" data-tab="legal"><span class="nav-ico" aria-hidden="true">§</span>Юристы</button><button class="tab" data-tab="finance"><span class="nav-ico" aria-hidden="true">₽</span>Финансы</button><button class="tab" data-tab="work"><span class="nav-ico" aria-hidden="true">↗</span>Заработок</button><button class="tab" data-tab="standup"><span class="nav-ico" aria-hidden="true">♪</span>Стендап</button><button class="tab" data-tab="life"><span class="nav-ico" aria-hidden="true">◉</span>Личное</button><button class="tab" data-tab="backlog"><span class="nav-ico" aria-hidden="true">⚙</span>Проблемы и улучшения</button><div class="navgroup">Учёт</div><button class="tab" data-tab="debts"><span class="nav-ico" aria-hidden="true">≡</span>Долги</button><button class="tab" data-tab="income"><span class="nav-ico" aria-hidden="true">＋</span>Доход и бюджет</button><button class="tab" data-tab="calendar"><span class="nav-ico" aria-hidden="true">▦</span>Календарь</button><button class="tab" data-tab="notes"><span class="nav-ico" aria-hidden="true">▤</span>Заметки</button><button class="tab" data-tab="screens"><span class="nav-ico" aria-hidden="true">▧</span>Скрины</button><button class="tab" data-tab="storage"><span class="nav-ico" aria-hidden="true">▣</span>Хранилище</button></nav>
  <div class="sidefoot"><b>Облачная версия</b>Отдельная база · старый трекер без изменений.</div>
 </aside>
 <header class="topbar"><div class="brand">Личный центр <small> / UMOORA 2.0</small></div>
@@ -296,6 +297,7 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
  <section class="panel" id="panel-work"></section>
  <section class="panel" id="panel-standup"><div id="standup-tasks"></div><div id="legacy-standup"></div></section>
  <section class="panel" id="panel-life"></section>
+ <section class="panel" id="panel-backlog"></section>
  <section class="panel" id="panel-debts"><h1 class="legacy-title">Долги</h1><div id="legacy-debts"></div></section>
  <section class="panel" id="panel-income"><h1 class="legacy-title">Доход и бюджет</h1><div id="u-income-journal"></div><div id="legacy-income"></div></section>
  <section class="panel" id="panel-calendar"><h1 class="legacy-title">Календарь</h1><div id="u-cal-tasks"></div><div id="legacy-calendar"></div></section>
@@ -498,6 +500,11 @@ function uNormalizeTasks(rows){return (Array.isArray(rows)?rows:[]).filter(t=>t&
   id:t.id,group:uMod(t.group).id,title:t.title.slice(0,160),next:typeof t.next==='string'?t.next.slice(0,1000):'',priority:Object.hasOwn(U_PRI,t.priority)?t.priority:'normal',due:/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')?t.due:'',status:Object.hasOwn(U_STATUS,t.status)?t.status:'open',demo:t.demo===true,createdAt:typeof t.createdAt==='string'?t.createdAt:'',updatedAt:typeof t.updatedAt==='string'?t.updatedAt:''
 }))}
 function uTasks(){return state.lifeTasks||[]}
+const U_BACKLOG_PREFIX="[UMOORA] ";
+function uIsBacklog(t){return !!(t&&t.group==="life"&&t.demo===false&&typeof t.title==="string"&&t.title.startsWith(U_BACKLOG_PREFIX)&&t.title.slice(U_BACKLOG_PREFIX.length).trim())}
+function uTaskDisplay(t){return uIsBacklog(t)?t.title.slice(U_BACKLOG_PREFIX.length):t.title}
+function uTaskGroup(t){return uIsBacklog(t)?"Проблемы и улучшения":uMod(t.group).name}
+function uBacklogTitle(v){const plain=String(v||"").trim().replace(/^(?:\[UMOORA\](?:\s+|$))+/,"").trim();return plain?U_BACKLOG_PREFIX+plain.slice(0,160-U_BACKLOG_PREFIX.length):""}
 function uSort(rows){
   const rank={urgent:0,normal:1,low:2};
   return rows.slice().sort((a,b)=>{
@@ -517,7 +524,7 @@ function uTaskHTML(t){
  const urgent=t.due&&t.due<=uToday()&&t.status!=='done';
  return '<div class="task-row '+(t.status==='done'?'is-done':'')+'">'+
  '<button class="task-check" type="button" aria-label="'+(t.status==='done'?'Вернуть в работу':'Отметить готовым')+'" aria-pressed="'+(t.status==='done')+'" onclick="uToggle(\''+t.id+'\')">'+(t.status==='done'?'✓':'')+'</button>'+
- '<div class="task-main"><div class="task-title">'+esc(t.title)+'</div><div class="task-meta"><span>'+esc(uMod(t.group).name)+'</span><span>·</span><span class="'+(urgent?'urgent':'')+'">'+esc(uDue(t))+'</span><span>·</span><span>'+esc(U_STATUS[t.status])+'</span>'+(t.demo?'<span>· Пример</span>':'')+'</div>'+
+ '<div class="task-main"><div class="task-title">'+esc(uTaskDisplay(t))+'</div><div class="task-meta"><span>'+esc(uTaskGroup(t))+'</span><span>·</span><span class="'+(urgent?'urgent':'')+'">'+esc(uDue(t))+'</span><span>·</span><span>'+esc(U_STATUS[t.status])+'</span>'+(uIsBacklog(t)?'<span>· '+esc(U_PRI[t.priority])+' приоритет</span>':'')+(t.demo?'<span>· Пример</span>':'')+'</div>'+
  (t.next?'<div class="task-next">'+esc(t.next)+'</div>':'')+'</div>'+
  '<button class="task-btn" title="Разобрать с Джарвисом" aria-label="Разобрать с Джарвисом" onclick="uSelect(\''+t.id+'\')">↗</button>'+
  '<button class="task-btn" title="Изменить" aria-label="Изменить задачу" onclick="uEdit(\''+t.id+'\')">⋯</button></div>'
@@ -528,7 +535,7 @@ function uGuess(s){return /юрист|договор|банкрот|претен
 function uAdd(title,group='auto',next='',due='',priority='normal',status='open'){
  if(!uDBGuard())return false;
  title=String(title||'').trim();if(!title)return false;
- state.lifeTasks.push({id:uMakeId(),group:group==='auto'?uGuess(title):uMod(group).id,title:title.slice(0,160),next:String(next||'').slice(0,1000),due:due||'',priority,status,demo:false,createdAt:new Date().toISOString()});
+ state.lifeTasks.push({id:uMakeId(),group:title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()?'life':group==='auto'?uGuess(title):uMod(group).id,title:title.slice(0,160),next:String(next||'').slice(0,1000),due:due||'',priority,status,demo:false,createdAt:new Date().toISOString()});
  saveState();uRenderControl();toast('Задача в списке · проверь статус сохранения');return true;
 }
 function uCapture(e,group='auto'){
@@ -541,21 +548,28 @@ function uEdit(id=null,group='life'){
  if(!uDBGuard())return;
  const old=id?uTasks().find(x=>x.id===id):null;
  if(id&&!old)return;
- const t=old||{title:'',next:'',group,priority:'normal',due:'',status:'open'};
- openModal({title:old?'Изменить задачу':'Новая задача',body:
-  '<label>Название</label><input name="title" maxlength="160" required value="'+esc(t.title)+'">'+
-  '<div class="grid2"><div><label>Раздел</label><select name="group">'+uGroupOpts(t.group)+'</select></div><div><label>Статус</label><select name="status">'+uOpts(U_STATUS,t.status)+'</select></div></div>'+
-  '<label>Ближайший шаг / контекст</label><textarea name="next" maxlength="1000" placeholder="Что именно нужно сделать?">'+esc(t.next)+'</textarea>'+
+ const technical=old?uIsBacklog(old):group==='backlog';
+ const t=old||{title:'',next:'',group:technical?'life':group,priority:'normal',due:'',status:'open'};
+ const session=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
+ openModal({title:technical?(old?'Изменить проблему / улучшение':'Новая проблема / улучшение'):(old?'Изменить задачу':'Новая задача'),body:
+  '<label>Название</label><input name="title" maxlength="'+(technical?160-U_BACKLOG_PREFIX.length:160)+'" required value="'+esc(technical&&old?uTaskDisplay(t):t.title)+'">'+
+  '<div class="grid2"><div><label>Раздел</label>'+(technical?'<input value="Проблемы и улучшения" readonly><input type="hidden" name="group" value="life">':'<select name="group">'+uGroupOpts(t.group)+'</select>')+'</div><div><label>Статус</label><select name="status">'+uOpts(U_STATUS,t.status)+'</select></div></div>'+
+  '<label>Ближайший шаг / контекст</label><textarea name="next" maxlength="1000" placeholder="'+(technical?'Что не работает или что нужно улучшить?':'Что именно нужно сделать?')+'">'+esc(t.next)+'</textarea>'+
   '<div class="grid2"><div><label>Срок (необязательно)</label><input name="due" type="date" value="'+esc(t.due)+'"></div><div><label>Приоритет</label><select name="priority">'+uOpts(U_PRI,t.priority)+'</select></div></div>'+
-  (old?'<button class="btn danger sm" type="button" style="margin-top:16px" onclick="uDelete(\''+old.id+'\')">Удалить задачу</button>':''),
+  (old&&!technical?'<button class="btn danger sm" type="button" style="margin-top:16px" onclick="uDelete(\''+old.id+'\')">Удалить задачу</button>':'')+
+  (technical?'<p class="muted small">После исправления отметь задачу готовой. Она останется в истории.</p>':''),
   onSubmit:d=>{
-   if(!d.title.trim())return false;
-   if(old){Object.assign(old,{title:d.title.trim().slice(0,160),next:d.next.trim().slice(0,1000),group:uMod(d.group).id,priority:d.priority,due:d.due,status:d.status,updatedAt:new Date().toISOString()});saveState();uRenderControl();toast('Изменено · проверь статус')}
-   else uAdd(d.title,d.group,d.next,d.due,d.priority,d.status);
+   if(session!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()||old&&!uTasks().includes(old)){toast('Профиль или задача изменились. Открой заново.','err');return false}
+   const title=technical?uBacklogTitle(d.title):String(d.title||'').trim().slice(0,160);
+   if(!title||!Object.hasOwn(U_PRI,d.priority)||!Object.hasOwn(U_STATUS,d.status)||typeof d.next!=='string'||typeof d.due!=='string'||d.due&&!/^\d{4}-\d{2}-\d{2}$/.test(d.due))return false;
+   const dest=technical||title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()?'life':uMod(d.group).id;
+   if(old){Object.assign(old,{title,next:d.next.trim().slice(0,1000),group:dest,priority:d.priority,due:d.due,status:d.status,updatedAt:new Date().toISOString()});saveState();uRenderControl();toast('Изменено · проверь статус')}
+   else uAdd(title,dest,d.next,d.due,d.priority,d.status);
   }});
 }
 function uDelete(id){
  if(!uDBGuard())return;
+ if(uIsBacklog(uTasks().find(t=>t.id===id))){toast('Отметь проблему готовой, чтобы сохранить историю.','err');return}
  if(!confirm('Удалить эту задачу?'))return;
  state.lifeTasks=state.lifeTasks.filter(t=>t.id!==id);if(uSelected===id)uSelected=null;
  saveState();closeModal();uRenderControl();toast('Убрано из списка · проверь статус')
@@ -573,12 +587,12 @@ function uSelect(id){uSelected=id;uAssistMode='task';uRenderControl();uGo('today
 function uBrief(){
  const tasks=uSort(uTasks()),focus=tasks.find(t=>t.status==='open'),t=tasks.find(t=>t.id===uSelected)||focus;
  if(uAssistMode==='summary'){
- const lines=tasks.filter(x=>x.status!=='done').slice(0,12).map(x=>'- '+uMod(x.group).name+' / '+x.title+' / '+(x.due||'без срока')+' / '+U_STATUS[x.status]+(x.demo?' / пример':''));
+ const lines=tasks.filter(x=>x.status!=='done').slice(0,12).map(x=>'- '+uTaskGroup(x)+' / '+x.title+' / '+(x.due||'без срока')+' / '+U_STATUS[x.status]+(x.demo?' / пример':''));
  return '@jarvis. Дата: '+uToday()+'. UMOORA, список задач. '+(lines.length?'\n'+lines.join('\n'):'Открытых задач нет.')+'\nВыдели до трёх действий, уточни пробелы, не считай пример реальным событием.';
  }
  if(!t)return '@jarvis. Помоги определить первый конкретный шаг; сначала уточни задачу.';
  const m=uMod(t.group);
- return '@'+m.skill+'. Дата: '+uToday()+'. Раздел: '+m.name+'\nЗадача: '+t.title+'\nСтатус: '+U_STATUS[t.status]+'\nСрок: '+(t.due||'не указан')+'\n'+(t.next?'Контекст / шаг: '+t.next+'\n':'')+(t.demo?'Демонстрационная задача, не подтверждённое событие.\n':'')+'Помоги выбрать ближайшее проверяемое действие. Не выдумывай факты.';
+ return '@'+(uIsBacklog(t)?'umoora-dev':m.skill)+'. Дата: '+uToday()+'. Раздел: '+uTaskGroup(t)+'\nЗадача: '+t.title+'\nСтатус: '+U_STATUS[t.status]+'\nСрок: '+(t.due||'не указан')+'\n'+(t.next?'Контекст / шаг: '+t.next+'\n':'')+(t.demo?'Демонстрационная задача, не подтверждённое событие.\n':'')+'Помоги выбрать ближайшее проверяемое действие. Не выдумывай факты.';
 }
 function uAssist(mode){uAssistMode=mode;const b=$('#u-brief');if(b)b.value=uBrief();const f=$('#u-brief-mode');if(f)f.value=mode;}
 async function uCopy(){
@@ -592,12 +606,24 @@ function uClearExamples(){
  state.lifeTasks=uTasks().filter(t=>!t.demo);uSelected=null;saveState();uRenderControl();toast('Примеры убраны')
 }
 function uGroupView(group){
- const m=uMod(group),arr=uSort(uTasks().filter(x=>x.group===group)), filter=uFilter[group]||'all',
+ const m=uMod(group),arr=uSort(uTasks().filter(x=>x.group===group&&(group!=='life'||!uIsBacklog(x)))), filter=uFilter[group]||'all',
  visible=arr.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
  return '<div class="card"><div class="section-label"><h2>Задачи</h2><button class="btn ghost sm" onclick="uEdit(null,\''+group+'\')">+ Добавить</button></div>'+
  '<div class="task-tools"><span class="muted small">'+arr.filter(t=>t.status!=='done').length+' открыто · '+arr.filter(t=>t.status==='done').length+' готово</span>'+
  '<select aria-label="Фильтр задач" onchange="uFilter[\''+group+'\']=this.value;uRenderControl()">'+uOpts({all:'Все задачи',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},filter)+'</select></div>'+
  (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">В этом списке пока ничего нет.</div>')+'</div>'
+}
+
+function uBacklogView(){
+ const rows=uSort(uTasks().filter(uIsBacklog)),filter=uFilter.backlog||'all',
+ visible=rows.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
+ const active=rows.filter(t=>t.status!=='done'),done=rows.length-active.length;
+ return uPageHead('Проблемы и улучшения','Технический журнал UMOORA: ошибки, идеи и доработки.','<button class="btn primary" onclick="uEdit(null,\'backlog\')">+ Добавить</button>')+
+ '<div class="summary-row"><div class="summary-item"><b>'+active.length+'</b><span>Открыто</span></div><div class="summary-item"><b>'+active.filter(t=>t.priority==='urgent').length+'</b><span>Высокий приоритет</span></div><div class="summary-item"><b>'+done+'</b><span>Готово</span></div></div>'+
+ '<div class="card"><div class="section-label"><h2>Журнал</h2><small>Сначала активные</small></div>'+
+ '<div class="task-tools"><span class="muted small">Срок, затем приоритет</span><select aria-label="Фильтр проблем и улучшений" onchange="uFilter.backlog=this.value;uRenderControl()">'+uOpts({all:'Все записи',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},filter)+'</select></div>'+
+ (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">'+(rows.length?'В этом фильтре нет записей.':'Журнал пока пуст. Добавь первую ошибку или идею для улучшения.')+'</div>')+
+ '<p class="muted small" style="margin-top:.7rem">Технические задачи не смешиваются с «Личное», но остаются в общем плане на сегодня и календаре, если указан срок.</p></div>';
 }
 
 /* UMOORA legal register v1 — private metadata in the existing versioned notes
@@ -684,8 +710,8 @@ function uRenderControl(){
  $('#panel-today').innerHTML=uPageHead('Сегодня',todayLabel,'<button class="btn primary" onclick="uEdit()">+ Новая задача</button>')+
  '<form class="capture" onsubmit="uCapture(event)"><input name="title" maxlength="160" aria-label="Быстрая запись" placeholder="Добавить задачу или вопрос…" required><select name="group" aria-label="Направление"><option value="auto">Автовыбор</option>'+uGroupOpts('')+'</select><button class="btn primary" type="submit">Добавить</button></form>'+
  '<div class="summary-row"><div class="summary-item"><b>'+active.length+'</b><span>Открыто</span></div><div class="summary-item"><b>'+soon+'</b><span>Срок в ближайшие 3 дня</span></div><div class="summary-item"><b>'+done+'</b><span>Готово</span><div class="progress-ring"><div style="width:'+(sorted.length?Math.round(done/sorted.length*100):0)+'%"></div></div></div></div>'+
- '<div class="dashboard-top"><div class="card focus-card"><div class="eyebrow">Следующий шаг'+(focus?' · '+esc(uMod(focus.group).name):'')+'</div>'+
- '<h2 class="focus-title">'+esc(focus?.title||'Нет активных задач')+'</h2><div class="focus-meta">'+(focus?esc(uDue(focus)+' · '+U_PRI[focus.priority]+' приоритет'):'Добавь дело, чтобы начать.')+(focus?.demo?' · пример':'')+'</div>'+
+ '<div class="dashboard-top"><div class="card focus-card"><div class="eyebrow">Следующий шаг'+(focus?' · '+esc(uTaskGroup(focus)):'')+'</div>'+
+ '<h2 class="focus-title">'+esc(focus?uTaskDisplay(focus):'Нет активных задач')+'</h2><div class="focus-meta">'+(focus?esc(uDue(focus)+' · '+U_PRI[focus.priority]+' приоритет'):'Добавь дело, чтобы начать.')+(focus?.demo?' · пример':'')+'</div>'+
  '<p class="focus-desc">'+esc(focus?.next||(focus?'Открой задачу и укажи следующий шаг.':'Все задачи выполнены или ожидают ответа.'))+'</p>'+
  '<div class="focus-actions">'+(focus?'<button class="btn primary" onclick="uToggle(\''+focus.id+'\')">Отметить готовым ✓</button><button class="btn ghost" onclick="uSelect(\''+focus.id+'\')">Разобрать ↗</button>':'<button class="btn primary" onclick="uEdit()">Добавить дело</button>')+'</div></div>'+
  '<div id="u-assist" class="card assistant-card"><div class="assistant-title"><div class="orbit" aria-hidden="true"></div><div><h2>Джарвис</h2><span class="muted small">Передача запроса вручную</span></div></div>'+
@@ -696,11 +722,13 @@ function uRenderControl(){
  '<div class="dashboard-bottom"><div class="card"><div class="section-label"><h2>План действий</h2><small>Активные сначала</small></div>'+
  (sorted.length?sorted.map(uTaskHTML).join(''):'<div class="empty">Добавь первую задачу.</div>')+'</div>'+
  '<div class="card"><div class="section-label"><h2>Направления</h2><small>Открытые задачи</small></div>'+
- U_MODULES.map(m=>{const open=active.filter(t=>t.group===m.id);return '<button class="module-link" onclick="uGo(\''+m.tab+'\')"><span class="module-mark">'+m.icon+'</span><span><b>'+m.name+'</b><small>'+open.length+' · '+esc(m.hint)+'</small></span><span class="arrow">→</span></button>'}).join('')+
+ U_MODULES.map(m=>{const open=active.filter(t=>t.group===m.id&&(m.id!=='life'||!uIsBacklog(t)));return '<button class="module-link" onclick="uGo(\''+m.tab+'\')"><span class="module-mark">'+m.icon+'</span><span><b>'+m.name+'</b><small>'+open.length+' · '+esc(m.hint)+'</small></span><span class="arrow">→</span></button>'}).join('')+
+ '<button class="module-link" onclick="uGo(\'backlog\')"><span class="module-mark">⚙</span><span><b>Проблемы и улучшения</b><small>'+active.filter(uIsBacklog).length+' · Технический журнал UMOORA</small></span><span class="arrow">→</span></button>'+
  (sorted.some(t=>t.demo)?'<button class="btn ghost sm" style="margin-top:14px" onclick="uClearExamples()">Убрать примеры</button>':'')+'</div></div>';
  for(const g of ['legal','work','life']){
  const m=uMod(g);$('#panel-'+g).innerHTML=uPageHead(m.name,m.hint,'<button class="btn primary" onclick="uEdit(null,\''+g+'\')">+ Новая задача</button>')+uGroupView(g)+(g==='legal'?uLegalView():'');
  }
+ $('#panel-backlog').innerHTML=uBacklogView();
  $('#finance-tasks').innerHTML=uPageHead('Финансы','Облачный учёт и задачи.')+uGroupView('finance')+
  '<div class="data-tools" style="margin-bottom:20px"><button class="btn ghost" onclick="uGo(\'debts\')">Реестр долгов →</button><button class="btn ghost" onclick="uGo(\'income\')">Доход и бюджет →</button></div>';
  $('#standup-tasks').innerHTML=uPageHead('Стендап','Материал, выступления и следующие шаги.')+uGroupView('standup');
