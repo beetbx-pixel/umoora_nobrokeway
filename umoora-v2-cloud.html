@@ -270,6 +270,8 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
 
 .db-blocker{position:fixed;inset:0;z-index:501;display:grid;place-items:center;background:var(--bg)}.db-blocker[hidden]{display:none}.db-blocker .card{text-align:center}.db-blocker .orbit{margin:auto}.db-blocker h2{font-size:18px}.preview-flag{white-space:normal;line-height:1.2;max-width:180px}.actions{min-width:0}button:disabled{opacity:.5;cursor:not-allowed}@media(max-width:480px){.preview-flag{font-size:10px;max-width:128px}.actions{gap:4px}}
 .cloud-gate{width:min(420px,calc(100vw - 32px));padding:24px}.cloud-gate p{overflow-wrap:anywhere;margin:12px 0 20px}.cloud-gate button{width:100%;margin-top:8px}.cloud-gate button[hidden]{display:none}#mode-flag[data-state=err]{color:#ff8585;border-color:#ff8585}#mode-flag[data-state=wait]{color:#cfad77}#mode-flag[data-state=ok]{color:var(--p1)}@media(max-width:500px){#cloudAccount{font-size:11px;padding:5px}#csvBtn{display:none}.topbar .brand small{display:none}}
+
+.legal-register,.legal-summary{overflow-wrap:anywhere;min-width:0}.legal-entry{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--border)}.legal-entry-main{min-width:0;flex:1}.legal-entry h3{margin:0 0 6px;font-size:15px}.legal-entry .btn{flex-shrink:0}.legal-details{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.legal-source{margin:8px 0 0;white-space:pre-wrap}.legal-summary p,.legal-register p{line-height:1.55}.legal-register .section-label{flex-wrap:wrap}@media(max-width:480px){.legal-entry{gap:8px;flex-wrap:wrap}.legal-entry-main{flex-basis:100%}.legal-entry .btn{margin-top:4px}}
 </style>
 </head>
 <body>
@@ -596,6 +598,85 @@ function uGroupView(group){
  '<select aria-label="Фильтр задач" onchange="uFilter[\''+group+'\']=this.value;uRenderControl()">'+uOpts({all:'Все задачи',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},filter)+'</select></div>'+
  (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">В этом списке пока ничего нет.</div>')+'</div>'
 }
+
+/* UMOORA legal register v1 — private metadata in the existing versioned notes
+   document. Not an attachment store and not a legal conclusion. */
+const U_LEGAL_KINDS={event:'Событие',evidence:'Доказательство'};
+const U_LEGAL_STATUS={recorded:'Зафиксировано',verify:'Нужно проверить',requested:'Запрошено',missing:'Не хватает'};
+const U_LEGAL_ID=/^n_legal_[a-zA-Z0-9_-]{1,100}$/;
+function uLegalReserved(n){return !!(n&&typeof n==='object'&&('legalRecord' in n||typeof n.id==='string'&&n.id.startsWith('n_legal_')))}
+function uLegalDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v}
+function uLegalValidate(id,d){
+ if(typeof id!=='string'||!U_LEGAL_ID.test(id)||!d||typeof d!=='object'||Array.isArray(d))throw Error('Неверная карточка.');
+ const clean=(v,n,required=false)=>{if(typeof v!=='string'||v.length>n||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v)||required&&!v.trim())throw Error('Проверь поля и длину текста.');return v.trim()};
+ if(!Object.hasOwn(U_LEGAL_KINDS,d.kind)||!Object.hasOwn(U_LEGAL_STATUS,d.status)||!uLegalDate(d.date))throw Error('Проверь тип, статус и дату.');
+ const title=clean(d.title,160,true),text=clean(d.text,3000),source=clean(d.source,300);
+ return {id,title,text,tags:['legal'],date:d.date,legalRecord:{v:1,kind:d.kind,date:d.date,source,status:d.status}};
+}
+function uLegalRead(n){
+ if(!uLegalReserved(n)||n.legalRecord?.v!==1||!Array.isArray(n.tags)||n.tags.length!==1||n.tags[0]!=='legal'||Object.keys(n).some(k=>!['id','title','text','tags','date','legalRecord'].includes(k)))return null;
+ const r=n.legalRecord;
+ if(Object.keys(r).some(k=>!['v','kind','date','source','status'].includes(k))||n.date!==r.date)return null;
+ try{return uLegalValidate(n.id,{title:n.title,text:n.text,kind:r.kind,date:r.date,source:r.source,status:r.status})}catch{return null}
+}
+function uLegalRows(notes){
+ const rows=Array.isArray(notes)?notes:[];
+ const reserved=rows.filter(uLegalReserved);
+ const ids=new Map();
+ for(const n of reserved)ids.set(n.id,(ids.get(n.id)||0)+1);
+ return {rows:reserved.map(uLegalRead).filter(r=>r&&ids.get(r.id)===1).sort((a,b)=>(b.legalRecord.date||'').localeCompare(a.legalRecord.date||'')||a.id.localeCompare(b.id)),invalid:reserved.filter(n=>!uLegalRead(n)||ids.get(n.id)!==1).length};
+}
+function uLegalHTML(n){
+ const r=n.legalRecord;
+ return '<article class="legal-entry"><div class="legal-entry-main"><h3>'+esc(n.title)+'</h3>'+
+ '<div class="task-meta"><span>'+esc(r.date||'Дата не указана')+'</span><span>·</span><span>'+esc(U_LEGAL_STATUS[r.status])+'</span></div>'+
+ (n.text?'<div class="legal-details">'+esc(n.text)+'</div>':'')+
+ (r.source?'<p class="muted small legal-source">Источник: '+esc(r.source)+'</p>':'')+'</div>'+
+ '<button type="button" class="btn ghost sm" aria-label="Изменить карточку" onclick="uLegalEdit(\''+n.id+'\')">Изменить</button></article>'
+}
+function uLegalView(){
+ const {rows,invalid}=uLegalRows(state.notes);
+ const section=(kind,title,hint)=>{const items=rows.filter(n=>n.legalRecord.kind===kind);
+ return '<div class="card legal-register"><div class="section-label"><h2>'+esc(title)+'</h2><button class="btn ghost sm" type="button" onclick="uLegalEdit(null,\''+kind+'\')">+ Добавить</button></div>'+
+ '<p class="muted small">'+esc(hint)+'</p>'+
+ (items.length?items.map(uLegalHTML).join(''):'<div class="empty">Пока нет карточек.</div>')+'</div>'};
+ return '<div class="legal-module"><div class="card legal-summary"><div class="section-label"><h2>Досье</h2><small>Метаданные</small></div><p class="muted small">Фиксируй факты, сроки и наличие подтверждений. Вложения не загружаются; храни оригиналы отдельно. Статус карточки не означает юридическую оценку.</p>'+
+ (invalid?'<p class="muted small" role="status">Не отображено карточек с неизвестным форматом или повтором ID: '+invalid+'. Они сохранены в базе без изменений.</p>':'')+'</div>'+
+ section('event','Хронология','Даты и факты: обращение, ответ, оплата, вручение документа.')+
+ section('evidence','Реестр доказательств','Что есть, что запросить и где лежит оригинал.')+'</div>'
+}
+function uLegalEdit(id=null,kind='event'){
+ if(!uDBGuard())return;
+ if(!navigator.onLine){toast('Нет сети. Подключись перед изменением досье.','err');return}
+ if(id!==null&&(typeof id!=='string'||!U_LEGAL_ID.test(id)))return;
+ const matching=id===null?[]:state.notes.filter(n=>n?.id===id);
+ const old=matching.length===1?matching[0]:null,r=uLegalRead(old);
+ if(id!==null&&!r)return;
+ if(!Object.hasOwn(U_LEGAL_KINDS,kind))return;
+ const v=r||{title:'',text:'',legalRecord:{kind,date:'',source:'',status:'verify'}};
+ const owner=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
+ openModal({
+ title:r?'Изменить карточку':'Новая юридическая карточка',
+ body:'<label>Тип</label><select name="kind">'+uOpts(U_LEGAL_KINDS,v.legalRecord.kind)+'</select>'+
+ '<label>Название</label><input name="title" maxlength="160" required value="'+esc(v.title)+'" placeholder="Например: получил ответ">'+
+ '<label>Дата факта или документа (если известна)</label><input type="date" name="date" value="'+esc(v.legalRecord.date)+'">'+
+ '<label>Статус</label><select name="status">'+uOpts(U_LEGAL_STATUS,v.legalRecord.status)+'</select>'+
+ '<label>Описание / что известно</label><textarea name="text" maxlength="3000" rows="4">'+esc(v.text)+'</textarea>'+
+ '<label>Источник / где хранится оригинал</label><input name="source" maxlength="300" value="'+esc(v.legalRecord.source)+'" placeholder="Например: бумажная папка, договор №…">'+
+ '<p class="muted small">Не добавляй пароли, банковские реквизиты или секретные ссылки. Оригиналы документов остаются у тебя.</p>',
+ onSubmit:data=>{
+  if(owner!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()){toast('Профиль или данные изменились. Открой карточку заново.','err');return false}
+  if(!navigator.onLine){toast('Нет сети. Изменения не внесены.','err');return false}
+  if(old){const now=state.notes.filter(n=>n?.id===id);if(now.length!==1||now[0]!==old){toast('Карточка изменилась. Открой её заново.','err');return false}}
+  let recordId=id;
+  if(!recordId){recordId='n_legal_'+(crypto.randomUUID?.()||Date.now().toString(36)+'_'+Math.random().toString(36).slice(2));if(state.notes.some(n=>n?.id===recordId)){toast('Повтори создание карточки.','err');return false}}
+  let next;try{next=uLegalValidate(recordId,data)}catch(e){toast(e.message,'err');return false}
+  if(old)state.notes=state.notes.map(n=>n===old?next:n);else state.notes.push(next);
+  saveState();uRenderControl();renderNotes();toast('Изменено · проверь статус сохранения');
+ }
+ });
+}
+
 function uRenderControl(){
  const sorted=uSort(uTasks()),active=sorted.filter(t=>t.status!=='done'),working=active.filter(t=>t.status==='open'),focus=working[0],done=sorted.filter(t=>t.status==='done').length,soon=active.filter(t=>t.due&&t.due<=uPlusDay(3)).length;
  const todayLabel=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
@@ -617,7 +698,7 @@ function uRenderControl(){
  U_MODULES.map(m=>{const open=active.filter(t=>t.group===m.id);return '<button class="module-link" onclick="uGo(\''+m.tab+'\')"><span class="module-mark">'+m.icon+'</span><span><b>'+m.name+'</b><small>'+open.length+' · '+esc(m.hint)+'</small></span><span class="arrow">→</span></button>'}).join('')+
  (sorted.some(t=>t.demo)?'<button class="btn ghost sm" style="margin-top:14px" onclick="uClearExamples()">Убрать примеры</button>':'')+'</div></div>';
  for(const g of ['legal','work','life']){
- const m=uMod(g);$('#panel-'+g).innerHTML=uPageHead(m.name,m.hint,'<button class="btn primary" onclick="uEdit(null,\''+g+'\')">+ Новая задача</button>')+uGroupView(g);
+ const m=uMod(g);$('#panel-'+g).innerHTML=uPageHead(m.name,m.hint,'<button class="btn primary" onclick="uEdit(null,\''+g+'\')">+ Новая задача</button>')+uGroupView(g)+(g==='legal'?uLegalView():'');
  }
  $('#finance-tasks').innerHTML=uPageHead('Финансы','Облачный учёт и задачи.')+uGroupView('finance')+
  '<div class="data-tools" style="margin-bottom:20px"><button class="btn ghost" onclick="uGo(\'debts\')">Реестр долгов →</button><button class="btn ghost" onclick="uGo(\'income\')">Доход и бюджет →</button></div>';
@@ -2732,8 +2813,9 @@ function openAddSpendModal(){
    RENDER — NOTES
 ============================================================ */
 function renderNotes(){
-  const allTags = [...new Set(state.notes.flatMap(n=>n.tags||[]))];
-  const filtered = state.notes.filter(n=>{
+  const ordinaryNotes = state.notes.filter(n=>!uLegalReserved(n));
+  const allTags = [...new Set(ordinaryNotes.flatMap(n=>n.tags||[]))];
+  const filtered = ordinaryNotes.filter(n=>{
     if(notesTag && !(n.tags||[]).includes(notesTag)) return false;
     if(notesQuery){
       const q = notesQuery.toLowerCase();
@@ -2983,7 +3065,7 @@ function saveNote(){
 }
 function editNote(id){
   const n = state.notes.find(x=>x.id===id);
-  if(!n) return;
+  if(!n||uLegalReserved(n)) return;
   openModal({
     title: 'Редактировать',
     body: `
@@ -2999,6 +3081,7 @@ function editNote(id){
   });
 }
 function deleteNote(id){
+  if(state.notes.some(x=>x?.id===id&&uLegalReserved(x)))return;
   if(!confirm('Удалить заметку?')) return;
   state.notes = state.notes.filter(x=>x.id!==id);
   saveState(); renderNotes(); toast('Удалено', 'err');
