@@ -1,7 +1,7 @@
 const PREFIX = 'umoora-tracker-';
-const CACHE_NAME = PREFIX + 'v54';
+const CACHE_NAME = PREFIX + 'v55';
 const BASE = '/umoora_nobrokeway/';
-const ASSETS = [BASE, BASE + 'index.html', BASE + 'manifest.json'];
+const ASSETS = [BASE, BASE + 'index.html', BASE + 'legacy.html', BASE + 'manifest.json'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
