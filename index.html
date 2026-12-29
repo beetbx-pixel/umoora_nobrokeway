@@ -960,17 +960,17 @@ function uRocketTitle(v){const plain=String(v||'').trim().replace(/^(?:\[RL\](?:
 function uRocketSlots(day){
  if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return [];
  const d=new Date(day+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==day)return [];
- const rows=[{time:'18:00',verified:true},{time:'22:00',verified:true}];
+ const rows=[{time:'18:00',verified:false,source:'epic'},{time:'19:00',verified:true,source:'game'},{time:'22:00',verified:false,source:'epic'}];
  // Psyonix's March 2025 release notes introduced a weekend slot at 11 UTC.
  // The current public support table does not show it; never count it as confirmed.
- if(d.getUTCDay()===0||d.getUTCDay()===6)rows.unshift({time:'14:00',verified:false});
+ if(d.getUTCDay()===0||d.getUTCDay()===6)rows.unshift({time:'14:00',verified:false,source:'old'});
  return rows.map(r=>({...r,day,format:'2×2',region:'Europe'}));
 }
 function uRocketScheduleHTML(day){
  const rows=uRocketSlots(day);if(!rows.length)return '';
  return '<div class="card"><div class="section-label"><h2>Rocket League · Europe · 2×2</h2><small>'+esc(day)+' · МСК</small></div>'+
- rows.map(r=>'<div class="cal-item"><div class="cal-date">'+esc(r.time)+'</div><div class="cal-body"><strong>2×2 Soccar</strong><div class="cal-sub">'+(r.verified?'Официальный автотурнир · бесплатно':'Слот из патчноута · проверь в меню игры')+'</div></div></div>').join('')+
- '<p class="muted small">Расписание Epic сверено 29.12.2026. Слоты могут меняться; проверь меню «Играть → Турниры», регион Europe. Не означает регистрацию.</p><a class="btn ghost sm" href="'+U_ROCKET_SOURCE+'" rel="noopener noreferrer" target="_blank">Официальное расписание ↗</a> <a class="btn ghost sm" href="'+U_ROCKET_WEEKEND_SOURCE+'" rel="noopener noreferrer" target="_blank">14:00 по выходным: источник ↗</a></div>';
+ rows.map(r=>'<div class="cal-item"><div class="cal-date">'+esc(r.time)+'</div><div class="cal-body"><strong>2×2 Soccar</strong><div class="cal-sub">'+(r.source==='game'?'Подтверждён в игре 29.12 · ежедневно по сообщению игрока':r.source==='epic'?'По таблице Epic · проверь в игре':'Слот из патчноута · проверь в меню игры')+'</div></div></div>').join('')+
+ '<p class="muted small">В игре подтверждён слот 19:00; таблица Epic расходится с живым расписанием. Слоты могут меняться; проверь меню «Играть → Турниры», регион Europe. Не означает регистрацию.</p><a class="btn ghost sm" href="'+U_ROCKET_SOURCE+'" rel="noopener noreferrer" target="_blank">Официальное расписание ↗</a> <a class="btn ghost sm" href="'+U_ROCKET_WEEKEND_SOURCE+'" rel="noopener noreferrer" target="_blank">14:00 по выходным: источник ↗</a></div>';
 }
 function uRocketView(){
  const rows=uSort(uTasks().filter(uIsRocket)),filter=uFilter.rocket||'all',visible=rows.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
@@ -4462,7 +4462,7 @@ function uSearchRows(s,income=[]){
   rows.push({tab,kind,title:label,detail,id:typeof id==='string'?id:''});
  };
  for(const [,items] of menuSections)for(const [tab,,label] of items)add(tab,'Раздел',label,[]);
- for(const r of uRocketSlots(uToday()))add('rocket','Турнир 2×2','Rocket League · '+r.time+' МСК',[r.region,r.verified?'Официальный автотурнир':'Требуется проверка',r.day]);
+ for(const r of uRocketSlots(uToday()))add('rocket','Турнир 2×2','Rocket League · '+r.time+' МСК',[r.region,r.verified?'Подтверждён игроком в игре':'Требуется проверка',r.day]);
  for(const t of arr(s.lifeTasks))if(t&&!t.demo&&typeof t.title==='string')add(viewGroup(t),'Задача',uTaskDisplay(t),[uTaskGroup(t),t.next,U_STATUS[t.status],t.due],t.id);
  for(const n of arr(s.notes))if(n&&!uLegalReserved(n)&&!uDocRows([n]).length)add('notes','Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
  for(const n of uLegalRows(s.notes).rows)add('legal',n.legalRecord.kind==='evidence'?'Доказательство':'Событие досье',n.title,[n.text,n.legalRecord.source,n.date,U_LEGAL_STATUS[n.legalRecord.status]],n.id);

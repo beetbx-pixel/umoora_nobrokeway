@@ -1,5 +1,5 @@
 const PREFIX = 'umoora-tracker-';
-const CACHE_NAME = PREFIX + 'v60';
+const CACHE_NAME = PREFIX + 'v61';
 const BASE = '/umoora_nobrokeway/';
 const ASSETS = [BASE, BASE + 'index.html', BASE + 'legacy.html', BASE + 'manifest.json'];
 

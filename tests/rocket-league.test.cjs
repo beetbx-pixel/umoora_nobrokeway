@@ -3,10 +3,10 @@ const script=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8').matc
 const part=(a,b)=>{const i=script.indexOf(a),j=script.indexOf(b,i+a.length);assert.ok(i>=0&&j>i);return script.slice(i,j)};
 const context=()=>{const c=vm.createContext({uToday:()=> '2026-12-29',uPlusDay:()=> '2027-01-01',uMod:g=>({name:g}),esc:x=>String(x),Date});vm.runInContext(part('const U_BACKLOG_PREFIX=','function uBacklogTitle')+'\n'+part('function uSort(rows)','function uDue(t)')+'\n'+part('function viewGroup(t)','function cat(t)'),c);return c};
 const run=(c,s)=>vm.runInContext(s,c);
-test('EU official 2v2 only: 15/19 UTC equals 18/22 Moscow, weekend 14 unconfirmed',()=>{
+test('EU 2v2 only: player confirms 19 Moscow; Epic and weekend slots need verification',()=>{
  const c=context();
- assert.equal(run(c,'JSON.stringify(uRocketSlots("2026-12-29").map(x=>[x.time,x.verified,x.format,x.region]))'),JSON.stringify([['18:00',true,'2×2','Europe'],['22:00',true,'2×2','Europe']]));
- for(const d of ['2027-01-02','2027-01-03']){c.day=d;assert.equal(run(c,'JSON.stringify(uRocketSlots(day).map(x=>[x.time,x.verified]))'),JSON.stringify([['14:00',false],['18:00',true],['22:00',true]]))}
+ assert.equal(run(c,'JSON.stringify(uRocketSlots("2026-12-29").map(x=>[x.time,x.verified,x.format,x.region]))'),JSON.stringify([['18:00',false,'2×2','Europe'],['19:00',true,'2×2','Europe'],['22:00',false,'2×2','Europe']]));
+ for(const d of ['2027-01-02','2027-01-03']){c.day=d;assert.equal(run(c,'JSON.stringify(uRocketSlots(day).map(x=>[x.time,x.verified]))'),JSON.stringify([['14:00',false],['18:00',false],['19:00',true],['22:00',false]]))}
  assert.equal(run(c,'uRocketSlots("2026-02-31").length'),0);
  assert.equal(run(c,'uRocketSlots("abc").length'),0);
  assert.match(run(c,'uRocketScheduleHTML("2027-01-02")'),/проверь в меню игры/);
