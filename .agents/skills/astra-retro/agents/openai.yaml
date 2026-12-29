@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Astra: retro'
+  short_description: Разобрать повторную ошибку и предложить одну поправку к правилам в чате.
+policy:
+  allow_implicit_invocation: false

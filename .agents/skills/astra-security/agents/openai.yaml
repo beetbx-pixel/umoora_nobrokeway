@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Astra: security'
+  short_description: Провести локальную проверку безопасности UMOORA и составить модель угроз по запросу.
+policy:
+  allow_implicit_invocation: false

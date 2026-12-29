@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Astra: refactor'
+  short_description: Refactor or migrate one theme per pass, with a check that proves nothing broke
+policy:
+  allow_implicit_invocation: false
