@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Astra: UI'
+  short_description: Build or review UMOORA screens using existing styles and desktop and mobile browser checks.
+policy:
+  allow_implicit_invocation: false

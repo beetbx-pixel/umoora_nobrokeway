@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Astra: project wiki'
+  short_description: Set up, query, update or check the UMOORA docs/wiki only on explicit request.
+policy:
+  allow_implicit_invocation: false
