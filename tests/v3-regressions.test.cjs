@@ -30,7 +30,7 @@ for(const filename of ['index.html','umoora-v2-cloud.html']){
  function noteContext(){
   const elements={};let html='';const fresh=()=>Object.fromEntries(['noteTitle','noteText','noteTags','notesSearch'].map(id=>[id,{value:''}]));Object.assign(elements,fresh());
   elements['legacy-notes']={set innerHTML(v){html=v;Object.assign(elements,fresh())},get innerHTML(){return html}};
-  const ctx=vm.createContext({$:(s)=>elements[s.slice(1)],state:{notes:[]},notesQuery:'',notesTag:'',uDBSession:{},uDBEpoch:1,uDBOwn:()=>true,uLegalReserved:()=>false,notesFormOwner:null,notesFormEpoch:-1});
+  const ctx=vm.createContext({$:(s)=>elements[s.slice(1)],state:{notes:[]},notesQuery:'',notesTag:'',uDBSession:{},uDBEpoch:1,uDBOwn:()=>true,uLegalReserved:()=>false,notesFormOwner:null,notesFormEpoch:-1,uRenderArmyTemplates:()=>{}});
   exec(ctx,part('const esc =','const fmtDate')+'\n'+part('function renderNotes(','/* ============================================================\n   ACTIONS'));
   return {ctx,elements,run:s=>exec(ctx,s),getHtml:()=>html};
  }

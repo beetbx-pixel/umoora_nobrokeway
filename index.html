@@ -987,6 +987,33 @@ const U_ARMY_PREFIX='[АРМИЯ] ';
 function uIsArmy(t){return !!(t&&t.group==='life'&&t.demo===false&&typeof t.title==='string'&&t.title.startsWith(U_ARMY_PREFIX)&&t.title.slice(U_ARMY_PREFIX.length).trim())}
 function uArmyTitle(v){const plain=String(v||'').trim().replace(/^(?:\[АРМИЯ\](?:\s+|$))+/,'').trim();return plain?U_ARMY_PREFIX+plain.slice(0,160-U_ARMY_PREFIX.length):''}
 function uArmyOrder(t){const m=uTaskDisplay(t).match(/^(\d{1,3})[.)]\s/);return m?Number(m[1]):1000}
+function uIsArmyTemplate(n){return !!(n&&typeof n.id==='string'&&!uLegalReserved(n)&&Array.isArray(n.tags)&&n.tags.includes('армия')&&n.tags.includes('шаблон'))}
+function uArmyTemplateRows(notes){return (Array.isArray(notes)?notes:[]).filter(uIsArmyTemplate)}
+function uArmyTemplatesView(notes){
+ const rows=uArmyTemplateRows(notes);
+ return '<div class="card"><div class="section-label"><h2>Шаблоны заявлений</h2><small>'+rows.length+'</small></div><p class="muted small">Личные черновики. Проверь реквизиты перед подачей. Ничего не отправляется автоматически.</p>'+
+ (rows.length?rows.map(n=>'<details class="note"><summary><strong>'+esc(n.title||'Без названия')+'</strong></summary><p class="note-text">'+esc(n.text||'')+'</p><div class="row"><button class="btn ghost sm" type="button" data-note-id="'+esc(n.id)+'" onclick="uEditArmyTemplate(this.dataset.noteId)">Редактировать</button> <button class="btn ghost sm" type="button" data-note-id="'+esc(n.id)+'" onclick="uCopyArmyTemplate(this.dataset.noteId)">Копировать текст</button></div></details>').join(''):'<div class="empty">Шаблонов пока нет. Добавь заметку с тегами «армия» и «шаблон».</div>')+'</div>';
+}
+function uRenderArmyTemplates(){
+ const node=$('#u-army-templates');if(node)node.innerHTML=uArmyTemplatesView(state.notes);
+}
+function uEditArmyTemplate(id){
+ if(!uDBGuard())return;
+ const n=uArmyTemplateRows(state.notes).find(x=>x.id===id);if(!n)return;
+ const owner=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
+ openModal({title:'Редактировать шаблон',body:'<label>Название</label><input name="title" maxlength="160" required value="'+esc(n.title||'')+'"><label>Текст</label><textarea name="text" rows="14" maxlength="3000" required>'+esc(n.text||'')+'</textarea>',
+ onSubmit:data=>{
+  if(owner!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()||!uArmyTemplateRows(state.notes).includes(n)){toast('Профиль или шаблон изменились. Открой заново.','err');return false}
+  const title=String(data.title||'').trim(),text=String(data.text||'').trim();if(!title||!text||title.length>160||text.length>3000){toast('Проверь название и текст.','err');return false}
+  n.title=title;n.text=text;saveState();renderNotes();toast('Изменено · проверь статус');
+ }});
+}
+async function uCopyArmyTemplate(id){
+ if(!uDBOwn()||uDBBusy)return;
+ const n=uArmyTemplateRows(state.notes).find(x=>x.id===id);if(!n)return;
+ try{await navigator.clipboard.writeText(String(n.text||''));toast('Текст скопирован')}
+ catch{toast('Не удалось скопировать. Выдели текст вручную.','err')}
+}
 function uArmyView(){
  const rows=uSort(uTasks().filter(uIsArmy)).sort((a,b)=>uArmyOrder(a)-uArmyOrder(b)),filter=uFilter.army||'all';
  const visible=rows.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
@@ -994,7 +1021,8 @@ function uArmyView(){
  '<div class="card"><div class="section-label"><h2>План действий</h2><small>'+rows.filter(t=>t.status==='done').length+' из '+rows.length+' готово</small></div>'+
  '<p class="muted small">Задачи с номером идут по порядку. Сроки и решения уточняй по документам. Записи личные и не меняют статус воинского учёта.</p>'+
  '<div class="task-tools"><select aria-label="Фильтр задач армии" onchange="uFilter.army=this.value;uRenderControl()">'+uOpts({all:'Все задачи',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},filter)+'</select></div>'+
- (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">'+(rows.length?'В этом фильтре нет задач.':'Добавь первую задачу.')+'</div>')+'</div>';
+ (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">'+(rows.length?'В этом фильтре нет задач.':'Добавь первую задачу.')+'</div>')+'</div>'+
+ '<div id="u-army-templates">'+uArmyTemplatesView(state.notes)+'</div>';
 }
 function uTaskDisplay(t){return uIsBacklog(t)?t.title.slice(U_BACKLOG_PREFIX.length):uIsRocket(t)?t.title.slice(U_ROCKET_PREFIX.length):uIsArmy(t)?t.title.slice(U_ARMY_PREFIX.length):t.title}
 function uTaskGroup(t){return uIsBacklog(t)?"Проблемы и улучшения":uIsRocket(t)?"Rocket League":uIsArmy(t)?"Армия":uMod(t.group).name}
@@ -3933,6 +3961,7 @@ function renderNotes(preserveDraft=true){
   `;
   notesFormOwner=uDBSession;notesFormEpoch=uDBEpoch;
   if(draft)fields.forEach((id,i)=>{$('#'+id).value=draft[i]});
+  uRenderArmyTemplates();
 }
 
 /* ============================================================
@@ -4480,7 +4509,7 @@ function uSearchRows(s,income=[]){
  for(const [,items] of menuSections)for(const [tab,,label] of items)add(tab,'Раздел',label,[]);
  for(const r of uRocketSlots(uToday()))add('rocket','Турнир 2×2','Rocket League · '+r.time+' МСК',[r.region,r.verified?'Подтверждён игроком в игре':'Требуется проверка',r.day]);
  for(const t of arr(s.lifeTasks))if(t&&!t.demo&&typeof t.title==='string')add(viewGroup(t),'Задача',uTaskDisplay(t),[uTaskGroup(t),t.next,U_STATUS[t.status],t.due],t.id);
- for(const n of arr(s.notes))if(n&&!uLegalReserved(n)&&!uDocRows([n]).length)add('notes','Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
+ for(const n of arr(s.notes))if(n&&!uLegalReserved(n)&&!uDocRows([n]).length)add(uIsArmyTemplate(n)?'army':'notes',uIsArmyTemplate(n)?'Шаблон заявления':'Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
  for(const n of uLegalRows(s.notes).rows)add('legal',n.legalRecord.kind==='evidence'?'Доказательство':'Событие досье',n.title,[n.text,n.legalRecord.source,n.date,U_LEGAL_STATUS[n.legalRecord.status]],n.id);
  for(const d of uDocRows(s.notes))add('docs','Документ',d.title,[d.kind,d.detail]);
  for(const j of arr(s.jokes))if(j)add('standup','Шутка',j.title||'Без заголовка',[j.text,j.tags,j.date],j.id);
