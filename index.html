@@ -606,7 +606,9 @@ button.vfocus:hover{color:#d8ffaf}
 .vmatch{background:var(--field);border-radius:10px;padding:3px 12px;color:var(--muted)}.vmatch input{background:transparent;outline:none;border:none}
 #hits{margin-top:14px;overflow:auto;max-height:50dvh}
 #hits button strong{overflow-wrap:anywhere}
-#hits small{margin-top:4px}
+#hits small{margin-top:4px;display:block;overflow-wrap:anywhere}
+#hits .search-excerpt{white-space:pre-wrap;color:var(--muted);font-weight:400}
+#hits .search-detail{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
 #toast{font-size:13px;line-height:1.45;z-index:502}
 #toast.show{background:var(--text);color:var(--bg);border-radius:14px;box-shadow:0 6px 40px #0002}
 #toast.show.err{background:#702e29;color:#fff}
@@ -3864,7 +3866,7 @@ const menuSections=[
  ['Инструменты',[['debts','Landmark','Долги'],['income','Coins','Доход и бюджет'],['screens','Images','Скриншоты'],['backlog','Wrench','Улучшения'],['storage','Database','Хранилище']]]
 ];
 const vInitial=()=>({filter:'active',group:'',day:'',month:uToday().slice(0,7),sort:'date',today:uToday()});
-let view=vInitial(), lastChange=null, resetTimer, overlay=$('#overlay');
+let view=vInitial(), lastChange=null, resetTimer, overlay=$('#overlay'),searchSession=null;
 const hBtn=(name,action,label,cls='')=>`<button type="button" class="iBtn ${cls}" title="${label}" aria-label="${label}" onclick="${action}">${ico(name,18)}</button>`;
 function mountDesk(){
  const aside=$('.sidebar');
@@ -3880,7 +3882,7 @@ function mountDesk(){
   <div class="quicktools">
    <div class="vstate"><span id="mode-flag" role="status"></span>
     <button id="cloudRefresh" class="iBtn" onclick="uDBQuickRefresh()" title="Обновить данные" aria-label="Обновить данные" disabled>${ico('RefreshCw',15)}</button></div>
-   ${hBtn('Search','searchBox()','Поиск задач (Ctrl + K)')}
+   ${hBtn('Search','searchBox()','Поиск по UMOORA (Ctrl + K)')}
    <button id="themeBtn" class="iBtn" title="Переключить тему" aria-label="Переключить тему"></button>
    <button class="btn primary newbtn" onclick="newTask()">${ico('Plus',19)}Новая задача</button>
    <button id="exportBtn" hidden>JSON</button><button id="csvBtn" hidden>CSV</button>
@@ -4101,6 +4103,7 @@ function undoToggle(){
  x.task.status=x.before;x.task.updatedAt=new Date().toISOString();saveState();uRenderControl();toast('Статус восстановлен');
 }
 function closeOverlay(){
+ searchSession=null;
  if(overlay.open)overlay.close();
  overlay.replaceChildren();
 }
@@ -4112,14 +4115,128 @@ function showOverlay(title,html){
 }
 overlay.addEventListener('cancel',e=>{e.preventDefault();closeOverlay()});
 overlay.addEventListener('click',e=>{if(e.target!==overlay)return;const b=overlay.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeOverlay()});
+/* UMOORA global search. Only explicit display fields of the current profile.
+   Query and results stay in this tab; nothing is written or sent to a search service. */
+const U_SEARCH_EN="qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+const U_SEARCH_RU="йцукенгшщзхъфывапролджэячсмитьбюё";
+function uSearchNorm(value){return String(value??'').normalize('NFKC').toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ').trim()}
+function uSearchLayout(word,from,to){return [...word.toLowerCase()].map(c=>{const i=from.indexOf(c);return i<0?c:to[i]}).join('')}
+function uSearchTerms(query){
+ return String(query??'').trim().slice(0,200).split(/\s+/).filter(Boolean).map(w=>[...new Set([w,uSearchLayout(w,U_SEARCH_EN,U_SEARCH_RU),uSearchLayout(w,U_SEARCH_RU,U_SEARCH_EN)].map(uSearchNorm).filter(Boolean))]);
+}
+function uSearchRows(s,income=[]){
+ const rows=[],arr=x=>Array.isArray(x)?x:[],str=x=>typeof x==='string'||typeof x==='number'&&Number.isFinite(x)?String(x):'';
+ const add=(tab,kind,title,parts=[],id='')=>{
+  const label=str(title).trim();if(!label)return;
+  const detail=parts.flatMap(x=>Array.isArray(x)?x: [x]).map(str).filter(Boolean).join(' · ');
+  rows.push({tab,kind,title:label,detail,id:typeof id==='string'?id:''});
+ };
+ for(const [,items] of menuSections)for(const [tab,,label] of items)add(tab,'Раздел',label,[]);
+ for(const t of arr(s.lifeTasks))if(t&&!t.demo&&typeof t.title==='string')add(viewGroup(t),'Задача',uTaskDisplay(t),[uTaskGroup(t),t.next,U_STATUS[t.status],t.due],t.id);
+ for(const n of arr(s.notes))if(n&&!uLegalReserved(n))add('notes','Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
+ for(const n of uLegalRows(s.notes).rows)add('legal',n.legalRecord.kind==='evidence'?'Доказательство':'Событие досье',n.title,[n.text,n.legalRecord.source,n.date,U_LEGAL_STATUS[n.legalRecord.status]],n.id);
+ for(const j of arr(s.jokes))if(j)add('standup','Шутка',j.title||'Без заголовка',[j.text,j.tags,j.date],j.id);
+ for(const o of arr(s.oneTime))if(o)add(o.type==='standup'?'calendar':'income',o.type==='standup'?'Выступление':'Разовый расход',o.name,[o.date,o.amount],o.id);
+ for(const d of arr(s.debts))if(d)add('debts','Долг',d.name,[d.note,d.current,d.initial,d.rate,d.minPayment],d.id);
+ for(const p of arr(s.payments))if(p)add('debts','Платёж','Платёж: '+(arr(s.debts).find(d=>d?.id===p.debtId)?.name||'Долг'),[p.date,p.amount,p.note],p.id);
+ for(const p of arr(s.spends))if(p)add('screens','Расход',p.merchant||'Расход',[categoryLabel(p.category),p.note,p.date,p.amount],p.id);
+ for(const t of arr(s.shifts))if(t)add('income','Смена','Рабочая смена',[t.date,t.hours,t.total,t.sales],t.id);
+ for(const r of arr(s.reserve?.log))if(r)add('finance','Резерв','Операция резерва',[r.date,r.note,r.amount,r.type==='in'?'Пополнение':'Списание'],r.id);
+ for(const b of arr(s.budget?.expenses))if(b)add('income','Бюджет',b.name,[b.amount],b.id);
+ if(Number.isFinite(s.budget?.monthlyIncome))add('income','Бюджет','Плановый доход',[s.budget.monthlyIncome]);
+ for(const r of arr(income))if(r)add('income','Доход',r.title,[r.date,(r.amountMinor/100).toFixed(2),uIncomeRub(r.amountMinor)],r.id);
+ return rows;
+}
+function uSearchRank(rows,query,limit=80){
+ const terms=uSearchTerms(query);if(!terms.length)return {total:0,rows:[]};
+ const matches=[];
+ for(const r of rows){
+  const title=uSearchNorm(r.title),where=uSearchNorm(r.kind+' '+r.detail+' '+(menuSections.flatMap(s=>s[1]).find(a=>a[0]===r.tab)?.[2]||''));
+  let score=0,ok=true;
+  for(const alts of terms){
+   let best=0;
+   for(let i=0;i<alts.length;i++){
+    const w=alts[i],penalty=i?3:0;
+    const points=title===w?120:title.startsWith(w)?95:title.includes(w)?75:where.includes(w)?35:0;
+    if(points)best=Math.max(best,points-penalty);
+   }
+   if(!best){ok=false;break}score+=best;
+  }
+  if(ok)matches.push({r,score});
+ }
+ matches.sort((a,b)=>b.score-a.score||a.r.title.localeCompare(b.r.title,'ru'));
+ return {total:matches.length,rows:matches.slice(0,limit).map(x=>x.r)};
+}
+function uSearchExcerpt(detail,query){
+ const max=180;if(detail.length<=max)return detail;
+ const lower=uSearchNorm(detail),terms=uSearchTerms(query).flat(),positions=terms.map(t=>lower.indexOf(t)).filter(p=>p>=0);
+ const start=Math.max(0,Math.min(...(positions.length?positions:[0]))-45);
+ return (start?'…':'')+detail.slice(start,start+max)+(detail.length>start+max?'…':'');
+}
+
+function uSearchOwn(t){return !!(t&&searchSession===t&&overlay.open&&uDBOwn()&&!uDBBusy&&uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch)}
 function searchBox(){
- showOverlay('Поиск задач',`<div class="vmatch">${ico('Search')}<input type="search" aria-label="Поиск задач" placeholder="Название, шаг или раздел" autofocus autocomplete="off" oninput="matchesFor(this.value)" onkeydown="if(event.key==='Enter')document.querySelector('#hits button')?.click()"></div><div id="hits"></div>`);
+ if(!uDBOwn()||uDBBusy)return;
+ showOverlay('Поиск по UMOORA',`<div class="vmatch">${ico('Search')}<input id="u-global-query" type="search" aria-label="Поиск по всем разделам" placeholder="Например: единство, tlbycndj, енд" maxlength="200" autofocus autocomplete="off" spellcheck="false" oninput="matchesFor(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('#hits button')?.click()}"></div><p class="muted small" id="u-global-info" role="status">Начни вводить название или часть слова.</p><div id="hits"></div>`);
+ searchSession={session:uDBSession,owner:uDBProfile,epoch:uDBEpoch,income:[],status:'idle'};
  matchesFor('');
 }
-function matchesFor(query){
- const norm=s=>s.toLowerCase().replaceAll('ё','е'),words=norm(query.trim()).split(/\s+/);
- const tasks=uSort(uTasks()).filter(t=>words.every(w=>norm([t.title,t.next,uTaskGroup(t),t.due].join(' ')).includes(w)));
- $('#hits').innerHTML=tasks.map(t=>`<button onclick="closeOverlay();uEdit('${t.id}')"><strong>${esc(uTaskDisplay(t))}</strong><small>${esc(uTaskGroup(t))} · ${U_STATUS[t.status]} · ${esc(dueText(t))}</small></button>`).join('')||'<div class="vempty">Ничего не найдено</div>';
+async function uSearchLoadIncome(t){
+ if(!uSearchOwn(t)||t.status!=='idle')return;
+ if(!navigator.onLine){t.status='offline';return}
+ t.status='loading';
+ const found=[],ids=new Set();let cursor=null;
+ try{
+  for(;;){
+   if(!uSearchOwn(t))return;
+   let q=uIncomeCollection(t.owner).orderBy(firebase.firestore.FieldPath.documentId()).limit(U_ARCHIVE_PAGE);
+   if(cursor)q=q.startAfter(cursor);
+   const page=await q.get({source:'server'});if(!uSearchOwn(t))return;
+   for(const doc of page.docs){
+    if(ids.has(doc.id))throw Error('Повтор записи');ids.add(doc.id);
+    if(found.length>=U_ARCHIVE_MAX_INCOME){t.status='partial';break}
+    found.push(uIncomeRow(doc.id,doc.data()));
+   }
+   if(t.status==='partial'||page.docs.length<U_ARCHIVE_PAGE)break;
+   cursor=page.docs[page.docs.length-1];
+  }
+  if(!uSearchOwn(t))return;
+  t.income=found;if(t.status!=='partial')t.status='ready';
+ }catch{if(!uSearchOwn(t))return;t.status='error';t.income=[]}
+ if(uSearchOwn(t))matchesFor($('#u-global-query').value,false);
+}
+function matchesFor(query,load=true){
+ const t=searchSession;if(!uSearchOwn(t))return;
+ const hits=$('#hits'),info=$('#u-global-info');if(!hits||!info)return;
+ hits.replaceChildren();
+ if(!query.trim()){info.textContent='Ищет слова и их части, понимает русскую и английскую раскладку.';return}
+ if(load&&t.status==='idle'&&query.trim().length>=2)uSearchLoadIncome(t);
+ const fallback=uIncomeContext()&&uIncomeJournal.status==='ready'?uIncomeJournal.rows:[];
+ const income=['ready','partial'].includes(t.status)?t.income:fallback;
+ const result=uSearchRank(uSearchRows(state,income),query);
+ const scope={idle:'Журнал доходов загрузится при вводе от двух символов.',loading:'Загружаем журнал доходов…',partial:'Доходы: поиск по первым 2000 записям.',offline:'Нет сети: журнал доходов проверен не полностью.',error:'Журнал доходов недоступен; результаты неполные.',ready:''}[t.status];
+ info.textContent='Найдено: '+result.total+(result.total>result.rows.length?' · показано '+result.rows.length:'')+(scope?' · '+scope:'')+' · Оригиналы файлов и OCR не индексируются.';
+ if(!result.total){const empty=document.createElement('div');empty.className='vempty';empty.textContent='Ничего не найдено';hits.append(empty);return}
+ for(const row of result.rows){
+  const b=document.createElement('button');b.type='button';
+  const strong=document.createElement('strong');strong.textContent=row.title;
+  const small=document.createElement('small');small.textContent=row.kind+' · '+(menuSections.flatMap(s=>s[1]).find(a=>a[0]===row.tab)?.[2]||'');
+  b.append(strong,small);
+  if(row.detail){const p=document.createElement('small');p.className='search-excerpt';p.textContent=uSearchExcerpt(row.detail,query);b.append(p)}
+  b.addEventListener('click',()=>uSearchDetail(t,row,query));hits.append(b);
+ }
+}
+function uSearchDetail(t,row,query){
+ if(!uSearchOwn(t))return;
+ if(row.kind==='Раздел'){uGo(row.tab);return}
+ const hits=$('#hits');hits.replaceChildren();
+ const title=document.createElement('h3');title.textContent=row.title;
+ const label=document.createElement('p');label.className='muted small';label.textContent=row.kind;
+ const body=document.createElement('p');body.className='search-detail';body.textContent=row.detail;
+ const open=document.createElement('button');open.type='button';open.className='btn primary';open.textContent='Открыть раздел';
+ open.addEventListener('click',()=>{if(!uSearchOwn(t))return;uGo(row.tab);if(row.kind==='Доход'&&uIncomeDate(row.detail.split(' · ')[0]))uIncomeLoad(row.detail.slice(0,7))});
+ const back=document.createElement('button');back.type='button';back.className='btn ghost';back.textContent='К результатам';back.addEventListener('click',()=>{if(uSearchOwn(t))matchesFor(query,false)});
+ hits.append(title,label,body,open,back);
 }
 document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.code==='KeyK'&&uDBOwn()&&!uDBBusy&&!overlay.open&&$('#modal').classList.contains('hidden')){e.preventDefault();searchBox()}
