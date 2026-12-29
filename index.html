@@ -745,7 +745,7 @@ input,textarea,select{font-size:16px}
  <section class="panel" id="panel-notes"><h1 class="legacy-title">Заметки</h1><div id="legacy-notes"></div></section>
  <section class="panel" id="panel-screens"><h1 class="legacy-title">Скриншоты</h1><p class="muted small">OCR и оригиналы файлов отключены для проверки изоляции профилей. Ручной учёт трат доступен.</p><div id="legacy-screens"></div></section>
 <section class="panel" id="panel-docs"></section>
-<section class="panel" id="panel-storage"></section></main><div id="db-blocker" class="db-blocker"><div class="card cloud-gate"><div class="orbit"></div><h2 id="cloud-heading">Подключение к UMOORA</h2><p id="cloud-message" class="muted" role="status">Загружаю Firebase…</p><button class="btn primary" id="cloud-login" onclick="uDBLogin()" hidden>Войти через Google</button><button class="btn primary" id="cloud-retry" onclick="uDBRefresh()" hidden>Повторить загрузку</button><button class="btn ghost" id="cloud-out" onclick="uDBLogout()" hidden>Выйти</button><a class="legacy-link" href="./legacy.html">Старый трекер «Долги + Стендап»</a></div></div>
+<section class="panel" id="panel-storage"></section></main><div id="db-blocker" class="db-blocker"><div class="card cloud-gate"><div class="orbit"></div><h2 id="cloud-heading">Подключение к UMOORA</h2><p id="cloud-message" class="muted" role="status">Загружаю Firebase…</p><button class="btn primary" id="cloud-login" onclick="uDBLogin()" hidden>Войти через Google</button><button class="btn primary" id="cloud-retry" onclick="uDBRefresh()" hidden>Повторить загрузку</button><button class="btn ghost" id="cloud-compat" onclick="uDBSwitchConnection()" hidden>Совместимое подключение</button><button class="btn ghost" id="cloud-out" onclick="uDBLogout()" hidden>Выйти</button><a class="legacy-link" href="./legacy.html">Старый трекер «Долги + Стендап»</a></div></div>
 
 <div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-card">
@@ -1322,6 +1322,23 @@ const uDBName=()=>uDBAccount?'Google · облако':'Без входа';
 function uDBBlank(){const s=structuredClone(DEFAULT_STATE);s.lifeTasks=[];s.screens=[];s.cyclesFixed=true;return migrate(s)}
 function uDBLabel(){return uDBBusy?'Загрузка…':!uDBSession?'Нет подключения':uDBError?'Не сохранено':uDBPending?'Сохранение…':!navigator.onLine?'Нет сети':uDBOther?'Есть изменения · ↻':'Сохранено в Firebase'}
 function uDBOwn(){return !!(uDBSession&&uDBProfile&&uDBAuth?.currentUser?.uid===uDBProfile&&!uDBAuth.currentUser.isAnonymous)}
+// Cloud reads always require the actual server. Optional transport compatibility
+// changes only WebChannel framing; it does not change Auth, permissions, cache, or data.
+function uDBConnectionMode(search=location.search){return new URLSearchParams(search).get('connection')==='compat'?'compat':'auto'}
+function uDBConfigureTransport(db,mode){
+ if(mode==='compat')db.settings({experimentalForceLongPolling:true,experimentalAutoDetectLongPolling:false,experimentalLongPollingOptions:{timeoutSeconds:20}});
+}
+function uDBLoadError(error){
+ const msg=String(error?.message||''),code=String(error?.code||'');
+ if(code==='unavailable'||code==='deadline-exceeded'||/Failed to get documents from server|client is offline|network request failed/i.test(msg))return 'Не удалось прочитать данные с сервера Firebase. Проверь интернет, VPN или попробуй совместимое подключение. Данные не удалены и не заменены кэшем.';
+ return 'Загрузка не удалась: '+(msg||'ошибка Firebase');
+}
+function uDBSwitchConnection(){
+ // Only before initial successful load; preserve any existing session and unsaved data.
+ if(uDBBusy||uDBPending||uDBSession||uDBSignBusy||!uDBAccount)return;
+ const url=new URL(location.href);url.search=uDBConnectionMode()==='compat'?'':'?connection=compat';url.hash='';
+ location.replace(url.href);
+}
 function uDBStatus(){
  const flag=document.getElementById('mode-flag');if(flag){flag.textContent=uDBLabel();flag.dataset.state=uDBError?'err':uDBPending||uDBBusy||uDBOther||!navigator.onLine?'wait':'ok';}
  const refresh=document.getElementById('cloudRefresh');if(refresh){refresh.disabled=!uDBOwn()||uDBBusy||uDBPending>0||uDBSignBusy||!navigator.onLine;refresh.classList.toggle('has-update',uDBOther);}
@@ -1338,6 +1355,7 @@ function uDBStatus(){
   login.hidden=!!uDBAccount||!uDBAuth;login.disabled=uDBBusy||uDBSignBusy;
   retry.hidden=!uDBAccount||uDBBusy;retry.disabled=uDBSignBusy;
   out.hidden=!uDBAccount||uDBBusy;out.disabled=uDBSignBusy;
+  const compat=document.getElementById('cloud-compat');if(compat){compat.hidden=!uDBAccount||uDBBusy||!!uDBSession;compat.disabled=uDBSignBusy;compat.textContent=uDBConnectionMode()==='compat'?'Вернуться к обычному подключению':'Совместимое подключение (VPN)';}
  }
 }
 function uDBNotify(){if(syncChannel&&uDBOwn())syncChannel.postMessage({type:'changed',profile:uDBProfile})}
@@ -1384,7 +1402,7 @@ async function uDBLoad(uid,refresh=false){
   resetDesk();uDBSession=sess;uDBProfile=uid;state=fresh;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=Date.now();uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
   uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
   applyTheme(state.settings.theme||'dark',false);renderAll();
- }catch(e){if(epoch===uDBEpoch){uDBError='Загрузка не удалась: '+(e.message||'ошибка Firebase');if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
+ }catch(e){if(epoch===uDBEpoch){uDBError=uDBLoadError(e);if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
  finally{if(epoch===uDBEpoch){uDBBusy=false;uDBStatus();if(uDBOwn()&&document.getElementById("panel-income")?.classList.contains("active"))uIncomeLoad(uIncomeMonth())}}
 }
 function uDBRefresh(){if(uIncomeJournal.pending){toast('Сначала проверь незавершённую запись в «Доход и бюджет»','err');return}const uid=uDBAuth?.currentUser?.uid;if(uid)uDBLoad(uid,true)}
@@ -1441,7 +1459,7 @@ async function uDBInit(){
   for(const n of ['app','auth','firestore'])await uDBLoadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-'+n+'-compat.js');
   const app=firebase.initializeApp(UMOORA_CLOUD_CONFIG,'umoora-v2-cloud');
   const auth=app.auth();await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
-  uDBAuth=auth;uDBFirestore=app.firestore();uDBDriver=new UMOORAFirestoreDriver({db:uDBFirestore,auth,serverTimestamp:()=>firebase.firestore.FieldValue.serverTimestamp(),verifiedRules:true});
+  uDBAuth=auth;uDBFirestore=app.firestore();uDBConfigureTransport(uDBFirestore,uDBConnectionMode());uDBDriver=new UMOORAFirestoreDriver({db:uDBFirestore,auth,serverTimestamp:()=>firebase.firestore.FieldValue.serverTimestamp(),verifiedRules:true});
   auth.onAuthStateChanged(uDBChanged,e=>{uDBBusy=false;uDBAccount=null;uDBReset();uDBBootError=e.code||'Ошибка авторизации';uDBStatus()});
  }catch(e){uDBBusy=false;uDBBootError=e.code||e.message;uDBStatus()}
 }
