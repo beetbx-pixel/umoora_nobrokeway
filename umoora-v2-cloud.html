@@ -273,6 +273,7 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
 
 .legal-register,.legal-summary{overflow-wrap:anywhere;min-width:0}.legal-entry{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--border)}.legal-entry-main{min-width:0;flex:1}.legal-entry h3{margin:0 0 6px;font-size:15px}.legal-entry .btn{flex-shrink:0}.legal-details{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.legal-source{margin:8px 0 0;white-space:pre-wrap}.legal-summary p,.legal-register p{line-height:1.55}.legal-register .section-label{flex-wrap:wrap}@media(max-width:480px){.legal-entry{gap:8px;flex-wrap:wrap}.legal-entry-main{flex-basis:100%}.legal-entry .btn{margin-top:4px}}
 @media(min-width:801px){.tab[data-tab="backlog"]{white-space:normal;line-height:1.2}.tab[data-tab="backlog"] .nav-ico{flex-shrink:0}}
+#cloudRefresh.has-update{border-color:var(--p4);color:var(--p4);font-weight:700}
 .event-links,.event-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px}.event-actions{flex-shrink:0;justify-content:flex-end;max-width:45%}.event-links a{white-space:normal;overflow-wrap:anywhere}.cal-body{min-width:0}
 </style>
 </head>
@@ -285,7 +286,7 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
 </aside>
 <header class="topbar"><div class="brand">Личный центр <small> / UMOORA 2.0</small></div>
  <div class="actions">
-  <span class="preview-flag" id="mode-flag" role="status">Загрузка базы…</span><button class="icon-btn" id="cloudAccount" onclick="uGo('storage')">Аккаунт</button>
+  <span class="preview-flag" id="mode-flag" role="status">Загрузка базы…</span><button class="icon-btn" id="cloudRefresh" type="button" title="Обновить из облака" aria-label="Обновить из облака" onclick="uDBQuickRefresh()" disabled>↻</button><button class="icon-btn" id="cloudAccount" onclick="uGo('storage')">Аккаунт</button>
   <button class="icon-btn" id="themeBtn" title="Переключить тему" aria-label="Переключить тему">☀</button>
   <button class="icon-btn" id="exportBtn" title="Экспорт JSON">JSON ↓</button>
   <button class="icon-btn" id="csvBtn" title="Экспорт CSV">CSV ↓</button>
@@ -821,12 +822,15 @@ return class FirestoreDriver{
 /* UMOORA cloud preview. Separate from legacy /users/{uid} and all demo profiles. */
 let uDBDriver=null,uDBSession=null,uDBProfile=null,uDBPending=0,uDBBusy=true,uDBOther=false,uDBError='',uDBLast='',uDBChangeCount=0;
 let uDBAuth=null,uDBFirestore=null,uDBAccount=null,uDBEpoch=0,uDBSignBusy=false,uDBBootError='';
+let uDBFreshCheck=null,uDBLastCheck=0;
+const U_DB_CHECK_INTERVAL=60000;
 const uDBName=()=>uDBAccount?'Google · облако':'Без входа';
 function uDBBlank(){const s=structuredClone(DEFAULT_STATE);s.lifeTasks=[];s.screens=[];s.cyclesFixed=true;return migrate(s)}
-function uDBLabel(){return uDBBusy?'Загрузка…':!uDBSession?'Нет подключения':uDBError?'Не сохранено':uDBPending?'Сохранение…':!navigator.onLine?'Нет сети':uDBOther?'Есть изменения · обнови':'Сохранено в Firebase'}
+function uDBLabel(){return uDBBusy?'Загрузка…':!uDBSession?'Нет подключения':uDBError?'Не сохранено':uDBPending?'Сохранение…':!navigator.onLine?'Нет сети':uDBOther?'Есть изменения · ↻':'Сохранено в Firebase'}
 function uDBOwn(){return !!(uDBSession&&uDBProfile&&uDBAuth?.currentUser?.uid===uDBProfile&&!uDBAuth.currentUser.isAnonymous)}
 function uDBStatus(){
- const flag=document.getElementById('mode-flag');if(flag){flag.textContent=uDBLabel();flag.dataset.state=uDBError?'err':uDBPending||uDBBusy||!navigator.onLine?'wait':'ok';}
+ const flag=document.getElementById('mode-flag');if(flag){flag.textContent=uDBLabel();flag.dataset.state=uDBError?'err':uDBPending||uDBBusy||uDBOther||!navigator.onLine?'wait':'ok';}
+ const refresh=document.getElementById('cloudRefresh');if(refresh){refresh.disabled=!uDBOwn()||uDBBusy||uDBPending>0||uDBSignBusy||!navigator.onLine;refresh.classList.toggle('has-update',uDBOther);}
  const top=document.getElementById('cloudAccount');if(top){top.textContent=uDBAccount?'Аккаунт':'Войти';top.disabled=uDBSignBusy;}
  const p=document.getElementById('panel-storage');if(p?.classList.contains('active'))uRenderDB();
  const b=document.getElementById('db-blocker');if(!b)return;
@@ -858,7 +862,7 @@ function saveState(){
  })
 }
 function uDBReset(){
- uIncomeReset();uDBEpoch++;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
+ uIncomeReset();uDBEpoch++;uDBFreshCheck=null;uDBLastCheck=0;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
  modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';state=uDBBlank();uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
  applyTheme(state.settings.theme,false);renderAll();uGo('today');
 }
@@ -881,13 +885,51 @@ async function uDBLoad(uid,refresh=false){
   // No cloud writes on sign-in or refresh. Default values are the baseline.
   sess.view=UMOORAStore.pack(fresh);
   modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';
-  uDBSession=sess;uDBProfile=uid;state=fresh;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
+  uDBSession=sess;uDBProfile=uid;state=fresh;uDBFreshCheck=null;uDBLastCheck=Date.now();uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
   uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
   applyTheme(state.settings.theme||'dark',false);renderAll();
  }catch(e){if(epoch===uDBEpoch){uDBError='Загрузка не удалась: '+(e.message||'ошибка Firebase');if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
  finally{if(epoch===uDBEpoch){uDBBusy=false;uDBStatus();if(uDBOwn()&&document.getElementById("panel-income")?.classList.contains("active"))uIncomeLoad(uIncomeMonth())}}
 }
 function uDBRefresh(){if(uIncomeJournal.pending){toast('Сначала проверь незавершённую запись в «Доход и бюджет»','err');return}const uid=uDBAuth?.currentUser?.uid;if(uid)uDBLoad(uid,true)}
+// A read-only check on returning to the tab detects writes made by Jarvis or another device.
+// Never replace in-memory values here; the user decides when to reload.
+function uDBRevisionChanged(before,after){
+ if(before.length!==after.length)return true;
+ const previous=new Map(before.map(r=>[r.id,r]));
+ return after.some(r=>{const p=previous.get(r.id);return !p||p.rev!==r.rev||p.kind!==r.kind||p.deleted!==r.deleted})
+}
+function uDBCanCheck(){return uDBOwn()&&!uDBBusy&&!uDBPending&&!uDBSignBusy&&!uDBError&&!uDBOther&&!uIncomeJournal.pending&&navigator.onLine&&document.visibilityState==='visible'}
+async function uDBCheckFreshness(){
+ if(!uDBCanCheck()||uDBFreshCheck||Date.now()-uDBLastCheck<U_DB_CHECK_INTERVAL)return false;
+ const session=uDBSession,profile=uDBProfile,epoch=uDBEpoch,token={};
+ uDBFreshCheck=token;uDBLastCheck=Date.now();
+ try{
+  const latest=await session.driver.read(profile);
+  if(uDBFreshCheck!==token||uDBSession!==session||uDBProfile!==profile||uDBEpoch!==epoch||!uDBCanCheck())return false;
+  if(uDBRevisionChanged(session.records,latest)){uDBOther=true;uDBStatus();return true}
+ }catch{/* A failed passive read must not stop saves or claim new data. */}
+ finally{if(uDBFreshCheck===token)uDBFreshCheck=null}
+ return false;
+}
+function uDBHasFormDraft(){
+ return [...document.querySelectorAll('main input:not([type=hidden]), main textarea, main select')].some(el=>{
+  if(el.type==='checkbox'||el.type==='radio')return el.checked!==el.defaultChecked;
+  if(el.type==='file')return el.files?.length>0;
+  if(el.tagName==='SELECT'){const defaults=[...el.options].filter(o=>o.defaultSelected);return defaults.length?defaults.some(o=>!o.selected):el.selectedIndex>0}
+  return el.value!==el.defaultValue;
+ });
+}
+function uDBQuickRefresh(){
+ if(!uDBOwn()||uDBBusy||uDBPending||uDBSignBusy||!navigator.onLine)return;
+ if(!document.getElementById('modal').classList.contains('hidden')){toast('Сначала сохрани или закрой форму.','err');return}
+ if(uDBHasFormDraft()&&!confirm('В полях есть несохранённый ввод. При обновлении он может пропасть. Продолжить?'))return;
+ uDBRefresh();
+}
+window.addEventListener('focus',uDBCheckFreshness);
+window.addEventListener('online',()=>{uDBStatus();uDBCheckFreshness()});
+window.addEventListener('offline',uDBStatus);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')uDBCheckFreshness()});
 async function uDBChanged(user){
  const account=user&&!user.isAnonymous?user:null;
  if(account&&uDBAccount?.uid===account.uid&&uDBSession)return;
