@@ -45,6 +45,6 @@ test('income comparison reports unknown without complete read and never imports 
 });
 test('private aliases never written to public code, direct backup check never saves',()=>{
  assert.match(script,/if\(!uDBOwn\(\)\|\|uDBBusy\)\{p\.replaceChildren\(\);return\}/);
- assert.doesNotMatch(part('async function uDBInspectBackup','function uRenderDB'),/saveState\(|\.commit\(|\.set\(/);
+ assert.doesNotMatch(part('async function uDBInspectBackup','const U_RESTORE_MAX_ROWS'),/saveState\(|\.commit\(|\.set\(/);
  assert.match(part('function uDBStatus','function uDBNotify'),/uRenderDocs\(\)/);
 });

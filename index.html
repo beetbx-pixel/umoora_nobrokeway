@@ -1412,7 +1412,7 @@ function saveState(){
 }
 function uDBReset(){
  resetDesk();
- uIncomeReset();uDBEpoch++;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=0;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
+ uDBRestoreToken=null;uIncomeReset();uDBEpoch++;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=0;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
  modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';state=uDBBlank();uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
  applyTheme(state.settings.theme,false);renderAll();uGo('today');
 }
@@ -1637,8 +1637,142 @@ async function uDBInspectBackup(input){
     '<div class="summary-row">'+stats(checked.totals)+'</div><div style="max-height:180px;overflow:auto">'+checked.rows.slice(0,100).map(r=>'<div class="task-row"><span>'+esc(r.title||kindLabels[r.kind])+'</span><span class="muted small">'+esc(labels[r.change])+'</span></div>').join('')+'</div>'+
     (checked.rows.length>100?'<p class="muted small">Показано 100 строк.</p>':'')+
     (inc?'<h3>Отдельный журнал доходов</h3><p>В архиве: '+inc.archived+'</p>'+(inc.checked?'<div class="summary-row">'+stats(inc)+'</div>':'<p class="muted small">Журнал в архиве проверен по формату; сравнение с облаком не подтверждено.</p>'):'<p class="muted small">Этот JSON не включает отдельный журнал доходов.</p>')+
-    '<p class="muted small">Автоматический импорт по-прежнему только для новых задач.</p>',onSubmit:()=>{}});
+    '<p class="muted small">Полный архив можно восстановить отдельно только в пустой профиль; в текущий — только новые задачи.</p>',onSubmit:()=>{}});
  }catch(e){if(own())toast('Архив не проверен: '+(e.message||'ошибка чтения'),'err')}
+}
+
+/* A complete archive can be restored only into an empty authenticated profile.
+   Existing rows, tombstones, dirty state and incomplete archives are never overwritten.
+   Every create uses the original ID, one atomic transaction and fresh server checks. */
+const U_RESTORE_MAX_ROWS=100;
+let uDBRestoreToken=null;
+function uRestoreTree(value,key='',depth=0){
+ if(depth>16)throw Error('Слишком глубокая структура');
+ if(value===null||typeof value==='boolean')return;
+ if(typeof value==='number'){if(!Number.isFinite(value)||Math.abs(value)>1e15)throw Error('Некорректное число');return}
+ if(typeof value==='string'){
+  if(value.length>300000||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value))throw Error('Недопустимый текст');
+  if(['id','debtId','matchedDebtId'].includes(key)&&value!==''&&!/^[A-Za-z0-9_-]{1,150}$/.test(value))throw Error('Небезопасный ID');
+  if(key==='color'&&!/^#[0-9a-f]{3,8}$/i.test(value))throw Error('Неизвестный цвет');
+  if(key==='category'&&!['food','transport','phone','home','standup','other'].includes(value))throw Error('Неизвестная категория');
+  if(['amount','amountMinor','initial','current','rate','minPayment','hours','sales','total','priority','dueDay','statementDay','balance','monthlyIncome','materialMinutes','avgRound','coveredAmount','reservedAmount','remaining','maxLifeBudget','reminderLeadDays'].includes(key)&&!(key==='priority'&&['urgent','normal','low'].includes(value)))throw Error('Числовое поле содержит текст');
+  if(['eventUrl','signupUrl'].includes(key)&&publicEventUrl(value)===undefined)throw Error('Небезопасная ссылка мероприятия');
+  // Free-form text is rendered escaped by existing UI. Disallow markup in other fields.
+  if(!['title','name','text','note','next','merchant','source','tags','eventUrl','signupUrl'].includes(key)&&/[<>"'\x60]/.test(value))throw Error('Недопустимое значение поля');
+  return;
+ }
+ if(Array.isArray(value)){if(value.length>5000)throw Error('Слишком большой список');for(const x of value)uRestoreTree(x,key,depth+1);return}
+ if(!value||Object.getPrototypeOf(value)!==Object.prototype)throw Error('Неизвестный формат');
+ for(const [k,v] of Object.entries(value)){
+  if(!/^[A-Za-z0-9_-]{1,150}$/.test(k)||['__proto__','prototype','constructor'].includes(k))throw Error('Небезопасное имя поля');
+  uRestoreTree(v,k,depth+1);
+ }
+}
+function uRestorePlan(raw,blank){
+ if(raw?.scope!=='main-and-income'||raw.draft!==false||!raw.incomeJournal)throw Error('Выбери полный синхронизированный «Архив с доходами», не черновик');
+ const inspected=uBackupPreflight(raw,{},[]);
+ const writes=raw.records.map(r=>({id:r.id,kind:r.kind,expected:0,deleted:false,data:r.data}));
+ const income=raw.incomeJournal.records.map(r=>uIncomeRow(r.id,r));
+ if(writes.length+income.length>U_RESTORE_MAX_ROWS)throw Error('Для одной атомарной операции допустимо до 100 записей; большие архивы пока только проверяются');
+ UMOORAStore.validateWrites(writes);
+ if(new TextEncoder().encode(JSON.stringify({writes,income})).length>4000000)throw Error('Архив слишком большой для одной операции');
+ for(const w of writes)uRestoreTree(w.data);
+ for(const r of income)uRestoreTree(r);
+ const map=Object.fromEntries(writes.map(r=>[r.id,{kind:r.kind,data:r.data}]));
+ for(const k of ['finance','standup','notes','settings'])if(!Object.hasOwn(map,k))throw Error('В архиве отсутствует раздел '+k);
+ const {finance,standup,notes,settings}=map;
+ const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
+ const array=(x,label)=>{if(!Array.isArray(x)||x.some(v=>!isObj(v)))throw Error('Неверные записи: '+label);return x};
+ const unique=(rows,label)=>{const a=array(rows,label),ids=new Set();for(const r of a){if(typeof r.id!=='string'||!r.id||ids.has(r.id))throw Error('Нет ID или повтор ID: '+label);ids.add(r.id)}return ids};
+ const f=finance.data,st=standup.data,n=notes.data,s=settings.data;
+ const debts=unique(f.debts,'долги');for(const k of ['payments','shifts','spends','oneTime'])unique(f[k],k);
+ if(!isObj(f.reserve)||!Number.isFinite(f.reserve.balance)||!isObj(f.balances)||!isObj(f.budget)||!Number.isFinite(f.budget.monthlyIncome)||typeof f.cyclesFixed!=='boolean')throw Error('Некорректная структура финансов');
+ unique(f.reserve.log,'резерв');unique(f.budget.expenses,'бюджет');
+ for(const d of f.debts)if(typeof d.name!=='string'||!Number.isFinite(d.current)||!Number.isFinite(d.initial)||!Number.isFinite(d.rate)||!Number.isFinite(d.minPayment)||typeof d.color!=='string')throw Error('Неполная карточка долга');
+ for(const p of f.payments)if(!debts.has(p.debtId)||!Number.isFinite(p.amount)||typeof p.date!=='string')throw Error('Платёж без действительного долга');
+ for(const x of f.shifts)if(!Number.isFinite(x.total)||!Number.isFinite(x.hours)||!Number.isFinite(x.rate)||typeof x.date!=='string')throw Error('Неполная смена');
+ for(const x of f.spends)if(!Number.isFinite(x.amount)||typeof x.date!=='string'||typeof x.category!=='string')throw Error('Неполная трата');
+ for(const x of [...f.oneTime,...f.budget.expenses])if(typeof x.name!=='string'||!Number.isFinite(x.amount))throw Error('Неполный расход');
+ if(!isObj(st.standup)||!isObj(st.standup.openMics)||!Number.isFinite(st.standup.materialMinutes))throw Error('Неверный стендап');
+ for(const v of Object.values(st.standup.openMics))if(!Array.isArray(v)||v.some(x=>typeof x!=='boolean'))throw Error('Неверный чек-лист стендапа');
+ unique(st.jokes,'шутки');unique(st.events,'выступления');unique(n.notes,'заметки');
+ for(const j of st.jokes)if(typeof j.title!=='string'||typeof j.text!=='string'||!Array.isArray(j.tags)||j.tags.some(t=>typeof t!=='string'))throw Error('Неполная шутка');
+ for(const e of st.events)if(e.type!=='standup'||typeof e.name!=='string'||!Number.isFinite(Date.parse(e.date)))throw Error('Неполное выступление');
+ for(const v of n.notes){
+  if(uLegalReserved(v)){if(!uLegalRead(v))throw Error('Неверная карточка досье')}
+  else if(Object.keys(v).some(k=>!['id','title','text','tags','date'].includes(k))||typeof v.title!=='string'||typeof v.text!=='string'||!Array.isArray(v.tags)||v.tags.some(x=>typeof x!=='string')||typeof v.date!=='string')throw Error('Неверная заметка');
+ }
+ if(!['dark','light'].includes(s.theme)||!['snowball','avalanche'].includes(s.strategy)||!Array.isArray(s.salaryDays)||s.salaryDays.some(d=>!Number.isInteger(d)||d<1||d>31))throw Error('Некорректные настройки');
+ // Demonstrate lossless unpack/pack through exactly the existing profile schema.
+ if(!UMOORAStore.eq(UMOORAStore.pack(UMOORAStore.unpack(raw.records,blank)),map))throw Error('Архив несовместим с текущей версией; запись не выполняется');
+ return {writes:UMOORAStore.clone(writes),income:UMOORAStore.clone(income),map:UMOORAStore.clone(map),count:writes.length+income.length,inspected};
+}
+async function uRestoreAtomic({db,main,journal,check,stamp},plan){
+ if(!check())throw Error('Профиль изменился');
+ const mainSnap=await main.limit(1).get({source:'server'});
+ if(!check())throw Error('Профиль изменился');
+ const incomeSnap=await journal.limit(1).get({source:'server'});
+ if(!check())throw Error('Профиль изменился');
+ if(!mainSnap.empty||!incomeSnap.empty)throw Error('Восстановление только в действительно пустой профиль (включая удалённые записи)');
+ const items=[
+  ...plan.writes.map(w=>({ref:main.doc(w.id),data:{kind:w.kind,rev:1,deleted:false,data:w.data}})),
+  ...plan.income.map(({id,...data})=>({ref:journal.doc(id),data}))
+ ];
+ return db.runTransaction(async tx=>{
+  if(!check())throw Error('Профиль изменился');
+  const snaps=await Promise.all(items.map(x=>tx.get(x.ref)));
+  if(!check())throw Error('Профиль изменился');
+  if(snaps.some(x=>x.exists))throw Error('Запись появилась в другом окне. Отменено без перезаписи.');
+  for(let i=0;i<items.length;i++){
+   const x=items[i];tx.set(x.ref,{...x.data,[i<plan.writes.length?'updatedAt':'createdAt']:stamp()});
+  }
+ });
+}
+async function uRestoreApply(t,plan){
+ if(!uDBArchiveReady()||uDBRestoreToken||uDBArchiveToken||t.session!==uDBSession||t.owner!==uDBProfile||t.epoch!==uDBEpoch||t.session.records.length){toast('Профиль не пуст или изменился. Ничего не восстановлено.','err');return}
+ uDBRestoreToken=t;uDBBusy=true;uDBStatus();
+ const same=()=>uDBRestoreToken===t&&uDBOwn()&&uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch;
+ const own=()=>same()&&navigator.onLine;
+ let confirmed=false;
+ try{
+  const main=uDBFirestore.collection('users').doc(t.owner).collection('umoora_v2_docs'),journal=uIncomeCollection(t.owner);
+  await uRestoreAtomic({db:uDBFirestore,main,journal,check:own,stamp:()=>firebase.firestore.FieldValue.serverTimestamp()},plan);
+  if(!own())throw Error('Подключение изменилось');
+  const records=await t.session.driver.read(t.owner);
+  if(!own())throw Error('Подключение изменилось');
+  const inc=await journal.limit(U_RESTORE_MAX_ROWS+1).get({source:'server'});
+  if(!own())throw Error('Подключение изменилось');
+  const got=inc.docs.map(d=>uIncomeRow(d.id,d.data())).sort((a,b)=>a.id.localeCompare(b.id)),expected=plan.income.slice().sort((a,b)=>a.id.localeCompare(b.id));
+  confirmed=UMOORAStore.eq(UMOORAStore.activeMap(records),plan.map)&&UMOORAStore.eq(got,expected)&&records.length===plan.writes.length;
+  if(!confirmed)throw Error('Облако отличается от архива после записи');
+ }catch(e){if(same()){uDBError='Результат восстановления не подтверждён. Обнови данные и проверь архив; не повторяй автоматически.';toast(uDBError,'err')}}
+ finally{
+  if(uDBRestoreToken===t){uDBRestoreToken=null;uDBBusy=false;uDBStatus()}
+ }
+ if(confirmed&&uDBOwn()&&uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch){
+  toast('Восстановлено и проверено: '+plan.count+' записей');uDBNotify();await uDBLoad(t.owner,true)
+ }
+}
+async function uRestoreFile(input){
+ const f=input.files?.[0];input.value='';if(!f)return;
+ if(f.size>8000000){toast('Файл слишком большой','err');return}
+ if(!uDBArchiveReady()||uDBRestoreToken||uDBArchiveToken){toast('Сначала обнови профиль','err');return}
+ const t={session:uDBSession,owner:uDBProfile,epoch:uDBEpoch};
+ try{
+  if(t.session.records.length)throw Error('Текущий профиль не пуст. Используй «Проверить архив» или новый пустой профиль.');
+  const raw=JSON.parse(await f.text());
+  if(!uDBArchiveReady()||uDBSession!==t.session||uDBProfile!==t.owner||uDBEpoch!==t.epoch)return;
+  const plan=uRestorePlan(raw,uDBBlank());
+  openModal({title:'Полное восстановление в пустой профиль',submitText:'Восстановить',body:
+    '<p role="alert">Записи будут созданы в текущем Google-аккаунте <b>'+esc(uDBAccount?.email||'')+'</b>. Никакие существующие записи не будут заменены. Оригиналы файлов остаются на Диске.</p>'+
+    '<p>Основные записи: '+plan.writes.length+' · доходы: '+plan.income.length+' · всего: '+plan.count+'</p>'+
+    '<p class="muted small">Проверь, что выбрал свой архив и нужный аккаунт. Восстановление допускается только в пустой профиль. Это не объединение двух баз.</p>'+
+    '<label>Введи ВОССТАНОВИТЬ для подтверждения</label><input name="confirm" required autocomplete="off" placeholder="ВОССТАНОВИТЬ">',onSubmit:d=>{
+      if(d.confirm!=='ВОССТАНОВИТЬ'){toast('Нужно точное подтверждение','err');return false}
+      if(!uDBArchiveReady()||uDBSession!==t.session||uDBProfile!==t.owner||uDBEpoch!==t.epoch||uDBRestoreToken||uDBArchiveToken){toast('Профиль изменился','err');return false}
+      uRestoreApply(t,plan);
+    }});
+ }catch(e){if(uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch)toast('Восстановление отклонено: '+e.message,'err')}
 }
 
 function uRenderDB(){
@@ -1650,15 +1784,15 @@ function uRenderDB(){
  '<div class="dashboard-top"><div class="card"><div class="section-label"><h2>Синхронизация</h2><small>Firestore</small></div><div class="summary-row"><div class="summary-item"><b>'+live.length+'</b><span>Записей</span></div><div class="summary-item"><b>'+dead+'</b><span>Пустых отметок</span></div><div class="summary-item"><b>'+uDBPending+'</b><span>В очереди</span></div></div>'+
  '<div style="font-weight:650;font-size:15px">'+esc(uDBLabel())+'</div><p class="muted small">'+(uDBLast?'Последняя запись '+esc(uDBLast)+'. ':'')+'Нет автоматической перезаписи чужой версии. Для изменений с другого устройства обнови из облака.</p>'+
  (uDBError?'<p role="alert" style="color:var(--p3)">'+esc(uDBError)+'<br>Экспортируй черновик перед обновлением. Сохранение остановлено.</p>':'')+'</div>'+
- '<div class="card"><div class="section-label"><h2>Экспорт и восстановление</h2></div><p class="muted small">Обычный JSON сохраняет основные записи. Архив добавляет весь отдельный журнал прочих доходов (до 2000 записей, только из синхронизированного облака). Исходные вложения и токены не включаются. Восстановление из JSON доступно только для новых задач; остальные разделы пока восстанавливаются вручную.</p><p><button class="btn ghost sm" onclick="uGo(\'income\')">Экспорт журнала доходов →</button></p>'+
- '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" '+(!uDBArchiveReady()||uDBArchiveToken?'disabled':'')+' onclick="uDBArchiveExport()">'+(uDBArchiveToken?'Собираю архив…':'Архив с доходами')+'</button><button class="btn ghost" onclick="document.getElementById(\'csvBtn\').click()">Экспорт CSV</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"><button class="btn ghost" onclick="document.getElementById(\'db-inspect-backup\').click()">Проверить архив</button><input id="db-inspect-backup" hidden type="file" accept=".json,application/json" onchange="uDBInspectBackup(this)"></div></div></div>'+
+ '<div class="card"><div class="section-label"><h2>Экспорт и восстановление</h2></div><p class="muted small">Обычный JSON сохраняет основные записи. Архив добавляет весь отдельный журнал прочих доходов (до 2000 записей, только из синхронизированного облака). Исходные вложения и токены не включаются. Проверка архива ничего не меняет. Полное восстановление доступно только для пустого профиля и полного архива до 100 записей. В рабочий профиль импортируются только новые задачи.</p><p><button class="btn ghost sm" onclick="uGo(\'income\')">Экспорт журнала доходов →</button></p>'+
+ '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" '+(!uDBArchiveReady()||uDBArchiveToken?'disabled':'')+' onclick="uDBArchiveExport()">'+(uDBArchiveToken?'Собираю архив…':'Архив с доходами')+'</button><button class="btn ghost" onclick="document.getElementById(\'csvBtn\').click()">Экспорт CSV</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"><button class="btn ghost" onclick="document.getElementById(\'db-inspect-backup\').click()">Проверить архив</button><input id="db-inspect-backup" hidden type="file" accept=".json,application/json" onchange="uDBInspectBackup(this)"><button class="btn ghost" ' +(uDBBusy||uDBSession?.records.length?'disabled':'')+' onclick="document.getElementById(\'db-full-restore\').click()">Восстановить в пустой профиль</button><input id="db-full-restore" hidden type="file" accept=".json,application/json" onchange="uRestoreFile(this)"></div></div></div>'+
  '<div class="card"><div class="section-label"><h2>Версии записей</h2><small>Одна версия на документ</small></div>'+
  (live.length?live.slice(0,30).map(r=>'<div class="task-row"><div class="task-main"><div class="task-title">'+esc(r.kind==='task'?r.data.title:({finance:'Финансы',standup:'Стендап',notes:'Заметки',settings:'Настройки'}[r.kind]||r.kind))+'</div></div><span class="chip">v'+r.rev+'</span></div>').join(''):'<p class="muted small">Новых записей пока нет.</p>')+
  (live.length>30?'<p class="muted small">Показано 30 записей.</p>':'')+'</div>'+
  '<div class="card"><h3>Облачные данные</h3><div class="muted small">UMOORA 3.0 и облачная версия 2.0 используют общую базу. Изменения видны в обеих версиях. У старого трекера отдельные данные.<br><a class="legacy-link" href="./legacy.html">Открыть «Долги + Стендап»</a></div></div>';
 }
 window.addEventListener('online',uDBStatus);window.addEventListener('offline',uDBStatus);
-window.addEventListener('beforeunload',e=>{if(uDBOwn()&&(uDBPending||uDBError)){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(uDBOwn()&&(uDBPending||uDBError||uDBRestoreToken)){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 async function uDBFile(input){
