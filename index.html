@@ -1863,10 +1863,10 @@ function upcomingEvents(days = 90){
     }
   });
   (state.oneTime||[]).filter(o=>o.type==='standup').forEach(o=>{
-    const when = new Date(o.date); when.setHours(0,0,0,0);
-    if(when >= start && when <= end) events.push({ date:when, title:o.name, cls:'c-statement', type:'standup', eventId:o.id, eventUrl:o.eventUrl, signupUrl:o.signupUrl });
+    const when = new Date(o.date), delta=standupDaysAway(when);
+    if(delta>=0 && delta<=days) events.push({ date:when, title:o.name, cls:'c-statement', type:'standup', eventId:o.id, eventUrl:o.eventUrl, signupUrl:o.signupUrl });
   });
-  return events.sort((a,b)=>a.date-b.date);
+  return events.sort((a,b)=>eventCountdown(a)-eventCountdown(b)||a.date-b.date);
 }
 /* ============================================================
    RESERVE (резерв для стяга)
@@ -2350,7 +2350,7 @@ function renderOverview(){
     </div>
                
     ${next ? (() => {
-      const dd = daysUntil(next.date);
+      const dd = eventCountdown(next);
       const urgent = dd <= 3 && next.type === 'payment';
       const canPay = next.type === 'payment' && next.debtId;
       return `
@@ -2358,7 +2358,7 @@ function renderOverview(){
           <div class="alert-icon">${urgent?'🚨':'⏰'}</div>
           <div style="flex:1;min-width:0">
             <div class="alert-title">${esc(next.title)}</div>
-            <div class="alert-sub">${fmtDate(next.date)} · ${dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:dd===0?'сегодня':'просрочено'}</div>
+            <div class="alert-sub">${eventWhen(next)} · ${dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:dd===0?'сегодня':'просрочено'}</div>
             ${next.type==="standup"?uEventLinks(next)+uEventEditButton(next.eventId):""}
           </div>
           ${canPay ? `<button class="btn primary sm" onclick="openPayModal('${next.debtId}')">Внести</button>` : ''}
@@ -2485,14 +2485,15 @@ function renderCalendar(){
   const events = upcomingEvents(90);
   const next = events[0];
   const items = events.slice(0, 25).map(e=>{
-    const dd = daysUntil(e.date);
+    const dd = eventCountdown(e);
     const isToday = dd === 0;
-    const monthName = new Date(e.date).toLocaleDateString('ru-RU',{month:'short'});
+    const isShow=e.type==='standup';
+    const monthName = new Date(e.date).toLocaleDateString('ru-RU',{month:'short',timeZone:isShow?standupZone:undefined});
     return `<div class="cal-item ${isToday?'today':''}">
-      <div class="cal-date ${e.cls}"><div class="d">${new Date(e.date).getDate()}</div><div class="m">${monthName}</div></div>
+      <div class="cal-date ${e.cls}"><div class="d">${isShow?Number(standupDay(e.date).slice(-2)):new Date(e.date).getDate()}</div><div class="m">${monthName}</div></div>
       <div class="cal-body">
         <div class="cal-title">${esc(e.title)}</div>
-        <div class="cal-sub">${isToday?'сегодня':dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:'просрочено'}</div>
+        <div class="cal-sub">${isShow?standupTime(e.date)+' · ':''}${isToday?'сегодня':dd>0?`через ${dd} ${plural(dd,'день','дня','дней')}`:'просрочено'}</div>
         ${e.type==='standup'?uEventLinks(e)+uEventEditButton(e.eventId):''}
       </div>
     </div>`;
@@ -2500,11 +2501,11 @@ function renderCalendar(){
 
   $('#legacy-calendar').innerHTML = `
     ${next ? `
-      <div class="card alert ${daysUntil(next.date)<=3 && next.type==='payment'?'risk':''}">
+      <div class="card alert ${eventCountdown(next)<=3 && next.type==='payment'?'risk':''}">
         <div class="alert-icon">⏰</div>
         <div>
           <div class="alert-title">${esc(next.title)}</div>
-          <div class="alert-sub">${fmtDate(next.date)} · ${daysUntil(next.date)>0?`через ${daysUntil(next.date)} ${plural(daysUntil(next.date),'день','дня','дней')}`:'сегодня'}</div>
+          <div class="alert-sub">${eventWhen(next)} · ${eventCountdown(next)>0?`через ${eventCountdown(next)} ${plural(eventCountdown(next),'день','дня','дней')}`:'сегодня'}</div>
           ${next.type==='standup'?uEventLinks(next)+uEventEditButton(next.eventId):''}
         </div>
       </div>` : ''}
@@ -2784,15 +2785,15 @@ function renderStandup(){
   const checked = state.standup.openMics[weekKey] || [false,false,false,false];
   const done = checked.filter(Boolean).length;
   const pct = done/4*100;
-    const standupEvents = (state.oneTime || []).filter(o => o.type === 'standup');
+    const standupEvents = (state.oneTime || []).filter(o => o.type === 'standup').sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
   const standupPhotosHtml = standupEvents.length ? standupEvents.map(evt => `
     <div class="cal-item" style="margin-bottom:.4rem; padding:.5rem;">
       <div class="cal-date c-statement" style="min-width:auto; padding:.3rem .6rem; font-size:.8rem">
-        ${new Date(evt.date).toLocaleDateString('ru-RU',{day:'numeric', month:'short'})}
+        ${new Date(evt.date).toLocaleDateString('ru-RU',{timeZone:standupZone,day:'numeric',month:'short'})}
       </div>
       <div class="cal-body">
         <div class="cal-title">${esc(evt.name)}</div>
-        <div class="cal-sub">${new Date(evt.date).toLocaleTimeString('ru-RU',{hour:'2-digit', minute:'2-digit'})}</div>
+        <div class="cal-sub">${standupTime(evt.date)}</div>
         ${uEventLinks(evt)}
       </div>
       <div class="event-actions">${uEventEditButton(evt.id)}${uEventId(evt.id)?`<button class="btn ghost sm" aria-label="Удалить выступление" onclick="deleteStandup('${evt.id}')">✕</button>`:''}</div>
@@ -2879,9 +2880,43 @@ function renderStandup(){
   sfi.onchange = e => { const f = e.target.files[0]; if(f) handleStandupPhoto(f); };
 }
 
+// Stand-up times are venue wall times (Saint Petersburg). Firestore stores the original UTC instants.
+const standupZone='Europe/Moscow';
+const standupClock=new Intl.DateTimeFormat('en-GB',{
+ timeZone:standupZone,year:'numeric',month:'2-digit',day:'2-digit',
+ hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
 function uEventDateLocal(iso){
-  const d=new Date(iso);if(!Number.isFinite(+d))return "";
-  return ymd(d)+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+ const d=new Date(iso);if(!Number.isFinite(+d))return '';
+ const v=Object.fromEntries(standupClock.formatToParts(d).map(p=>[p.type,p.value]));
+ return v.year+'-'+v.month+'-'+v.day+'T'+v.hour+':'+v.minute;
+}
+function uEventInstant(wall){
+ if(typeof wall!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(wall))return new Date(NaN);
+ const nominal=Date.parse(wall+':00Z');
+ if(!Number.isFinite(nominal))return new Date(NaN);
+ // Convert a wall time without consulting the browser's locale or its UTC offset.
+ const offset=Date.parse(uEventDateLocal(nominal)+':00Z')-nominal;
+ return new Date(nominal-offset);
+}
+function standupTime(iso){
+ const wall=uEventDateLocal(iso);
+ return wall?wall.slice(11)+' МСК':'Время не указано';
+}
+function standupDay(iso){return uEventDateLocal(iso).slice(0,10)}
+function standupDaysAway(iso,now=new Date()){
+ return (Date.parse(standupDay(iso)+'T00:00:00Z')-Date.parse(standupDay(now)+'T00:00:00Z'))/86400000;
+}
+function eventCountdown(e){return e.type==='standup'?standupDaysAway(e.date):daysUntil(e.date)}
+function eventWhen(e){
+ if(e.type!=='standup')return fmtDate(e.date);
+ return new Date(e.date).toLocaleDateString('ru-RU',{timeZone:standupZone,day:'numeric',month:'short',year:'numeric'})+' · '+standupTime(e.date);
+}
+function showsForDay(){
+ if(!view.day)return '';
+ return (state.oneTime||[]).filter(o=>o.type==='standup'&&standupDay(o.date)===view.day)
+ .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)).map(e=>
+ '<article class="cal-item"><div class="cal-body"><strong>'+esc(e.name)+'</strong><div class="cal-sub">'+standupTime(e.date)+'</div>'+uEventLinks(e)+'</div>'+uEventEditButton(e.id)+'</article>').join('');
 }
 function uEventReadUrl(d,key,old){
   const entered=typeof d[key]==="string"?d[key].trim():"",prior=old?.[key],existing=publicEventUrl(prior);
@@ -2908,7 +2943,7 @@ function uStandupModal(old,dateVal='',titleVal=''){
  };
  openModal({
    title:old?'Изменить выступление':'Новое выступление',
-   body:'<label>Дата и время (местное время устройства)</label><input type="datetime-local" name="date" value="'+esc(dateVal)+'" required>'+
+   body:'<label>Дата и время в Петербурге (МСК)</label><input type="datetime-local" name="date" value="'+esc(dateVal)+'" required>'+
      '<label>Название / место</label><input name="title" maxlength="160" value="'+esc(titleVal)+'" placeholder="Например: Опен-мик в Stand-Up Club" required>'+
      urlInput("eventUrl","Страница события")+urlInput("signupUrl","Ссылка на регистрацию")+
      '<p class="muted small">Только публичные HTTPS-ссылки. Не вставляй персональные приглашения, ссылки с паролями или токенами. Пустое поле удаляет обычную сохранённую ссылку.</p>',
@@ -2916,7 +2951,7 @@ function uStandupModal(old,dateVal='',titleVal=''){
    onSubmit:d=>{
      if(session!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()||old&&!(state.oneTime||[]).includes(old)){toast('Профиль или событие изменились. Открой заново.','err');return false}
      if(old&&(state.oneTime||[]).filter(o=>o.id===old.id).length!==1){toast('Найден повтор ID. Не изменено.','err');return false}
-     const title=String(d.title||"").trim(),evtDate=new Date(d.date);
+     const title=String(d.title||"").trim(),evtDate=uEventInstant(d.date);
      if(!title||title.length>160||!d.date||!Number.isFinite(+evtDate)||uEventDateLocal(evtDate.toISOString())!==d.date){toast('Проверь название, дату и время','err');return false}
      const e=uEventReadUrl(d,"eventUrl",old),r=uEventReadUrl(d,"signupUrl",old);
      if(!e||!r){toast('Нужна публичная HTTPS-ссылка без токенов, секретов и локальных адресов','err');return false}
@@ -2926,7 +2961,7 @@ function uStandupModal(old,dateVal='',titleVal=''){
      if(!old||title!==String(titleVal))row.name="🎤 "+title;
      for(const [key,result] of [["eventUrl",e],["signupUrl",r]])if(!result.preserve){if(result.value)row[key]=result.value;else delete row[key]}
      if(!old){if(!state.oneTime)state.oneTime=[];state.oneTime.push(row);}
-     saveState();renderStandup();renderCalendar();toast(old?'Изменено · проверь статус':'Выступление добавлено · проверь статус');
+     saveState();renderStandup();renderCalendar();renderOverview();redrawBoard();toast(old?'Изменено · проверь статус':'Выступление добавлено · проверь статус');
    }
  });
 }
@@ -2970,7 +3005,7 @@ function deleteStandup(id) {
   state.oneTime = (state.oneTime || []).filter(o => !(o.id === id&&o.type==='standup'));
   saveState(); 
   renderStandup(); 
-  renderCalendar();
+  renderCalendar();renderOverview();redrawBoard();
   toast('Удалено', 'err');
 }
 
@@ -3903,7 +3938,7 @@ function redrawBoard(scroll=false){
  $('#taskCount').textContent=tasks.length;
  $('#vtabs').innerHTML=filters.map(([k,l])=>`<button aria-pressed="${!view.day&&view.filter===k}" onclick="setList('${k}')">${l}</button>`).join('');
  $('#vchips').innerHTML=tags.length?`<button onclick="resetList()">${esc(tags.join(' · '))} ${ico('X',15)}</button>`:'';
- $('#vrows').innerHTML=tasks.length?tasks.map(t=>vRow(t)).join(''):`<div class="vempty">${ico('Inbox',30)}<b>${uTasks().length?'Здесь пока нет задач':'Твой список пока пуст'}</b>${uTasks().length?'<button onclick="resetList();setList(\'all\')">Показать все задачи</button>':'Запиши первое дело в строке выше.'}</div>`;
+ $('#vrows').innerHTML=showsForDay()+(tasks.length?tasks.map(t=>vRow(t)).join(''):`<div class="vempty">${ico('Inbox',30)}<b>${uTasks().length?'Здесь пока нет задач':'Твой список пока пуст'}</b>${uTasks().length?'<button onclick="resetList();setList(\'all\')">Показать все задачи</button>':'Запиши первое дело в строке выше.'}</div>`);
  $('#vmonth').innerHTML=miniCal();drawCalendar();
  if(scroll&&$('#panel-today').classList.contains('active')&&matchMedia('(max-width: 880px)').matches)el.scrollIntoView({block:'start'});
 }
@@ -3931,16 +3966,17 @@ function drawCalendar(){
  <div class="calfoot"><button onclick="view.day='';pickDay(uToday())">Сегодня</button><button onclick="view.day='';redrawBoard()">Все сроки</button></div></section>
  <section class="vbox calfacts"><div class="vsection"><h2>${esc(label)} <small>· ${rows.length}</small></h2>
  <button class="btn ghost sm" onclick="newTask()">${ico('Plus',15)} Задача</button></div>
- ${rows.length?rows.map(t=>vRow(t)).join(''):'<div class="vempty">На эту дату задач пока нет.</div>'}</section>`;
+ ${showsForDay()}${rows.length?rows.map(t=>vRow(t)).join(''):'<div class="vempty">На эту дату задач пока нет.</div>'}</section>`;
 }
 function miniCal(){
  const start=new Date(view.month+'-01T12:00:00'),d=new Date(start),title=start.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','');
  d.setDate(1-((start.getDay()+6)%7));
  const dates=new Set(uTasks().filter(t=>t.status!=='done'&&t.due).map(t=>t.due));
+ const shows=new Set((state.oneTime||[]).filter(o=>o.type==='standup').map(o=>standupDay(o.date)));
  let cells='';
  do{
-  const k=ymd(d),has=dates.has(k);
-  cells+=`<button aria-pressed="${k===view.day}" aria-label="${k}${has?', есть задачи':''}" class="${k===uToday()?'current':''} ${k.slice(0,7)!==view.month?'dim':''}" onclick="pickDay('${k}')">${d.getDate()}${has?'<i></i>':''}</button>`;d.setDate(d.getDate()+1);
+  const k=ymd(d),has=dates.has(k),gig=shows.has(k);
+  cells+=`<button aria-pressed="${k===view.day}" aria-label="${k}${has?', есть задачи':''}${gig?', стендап':''}" class="${k===uToday()?'current':''} ${k.slice(0,7)!==view.month?'dim':''}" onclick="pickDay('${k}')">${d.getDate()}${has||gig?'<i></i>':''}</button>`;d.setDate(d.getDate()+1);
  }while(d.getMonth()===start.getMonth()||d.getDay()!==1);
  return `<div class="vsection"><h2>${esc(title[0].toUpperCase()+title.slice(1))}</h2><div class="arrows">${hBtn('ChevronLeft','changeMonth(-1)','Предыдущий месяц')}${hBtn('ChevronRight','changeMonth(1)','Следующий месяц')}</div></div>
  <div class="vdays">${'Пн Вт Ср Чт Пт Сб Вс'.split(' ').map(l=>'<span>'+l+'</span>').join('')}${cells}</div>
@@ -4050,9 +4086,10 @@ async function copyBrief(){
  const b=$('#u-brief'),msg=$('#copyNote');try{await navigator.clipboard.writeText(b.value);msg.textContent='Скопировано'}catch{
  b.focus();b.select();msg.textContent='Текст выделен. Скопируй его вручную.'}
 }
+let lastVenueDay=standupDay(new Date());
 function checkDate(){
- if(view.today!==uToday()&&uDBOwn()&&!uDBBusy&&!overlay.open&&$('#modal').classList.contains('hidden')){
- view.today=uToday();if(!view.day)view.month=view.today.slice(0,7);uRenderControl();
+ if((view.today!==uToday()||lastVenueDay!==standupDay(new Date()))&&uDBOwn()&&!uDBBusy&&!overlay.open&&$('#modal').classList.contains('hidden')){
+ lastVenueDay=standupDay(new Date());view.today=uToday();if(!view.day)view.month=view.today.slice(0,7);renderOverview();renderCalendar();uRenderControl();
  }
 }
 window.addEventListener('focus',checkDate);
