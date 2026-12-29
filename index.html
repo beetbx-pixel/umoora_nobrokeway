@@ -1249,7 +1249,7 @@ return class FirestoreDriver{
 /* UMOORA cloud preview. Separate from legacy /users/{uid} and all demo profiles. */
 let uDBDriver=null,uDBSession=null,uDBProfile=null,uDBPending=0,uDBBusy=true,uDBOther=false,uDBError='',uDBLast='',uDBChangeCount=0;
 let uDBAuth=null,uDBFirestore=null,uDBAccount=null,uDBEpoch=0,uDBSignBusy=false,uDBBootError='';
-let uDBFreshCheck=null,uDBLastCheck=0;
+let uDBFreshCheck=null,uDBLastCheck=0,uDBArchiveToken=null;
 const U_DB_CHECK_INTERVAL=60000;
 const uDBName=()=>uDBAccount?'Google · облако':'Без входа';
 function uDBBlank(){const s=structuredClone(DEFAULT_STATE);s.lifeTasks=[];s.screens=[];s.cyclesFixed=true;return migrate(s)}
@@ -1290,7 +1290,7 @@ function saveState(){
 }
 function uDBReset(){
  resetDesk();
- uIncomeReset();uDBEpoch++;uDBFreshCheck=null;uDBLastCheck=0;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
+ uIncomeReset();uDBEpoch++;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=0;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
  modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';state=uDBBlank();uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
  applyTheme(state.settings.theme,false);renderAll();uGo('today');
 }
@@ -1313,7 +1313,7 @@ async function uDBLoad(uid,refresh=false){
   // No cloud writes on sign-in or refresh. Default values are the baseline.
   sess.view=UMOORAStore.pack(fresh);
   modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';
-  resetDesk();uDBSession=sess;uDBProfile=uid;state=fresh;uDBFreshCheck=null;uDBLastCheck=Date.now();uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
+  resetDesk();uDBSession=sess;uDBProfile=uid;state=fresh;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=Date.now();uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
   uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
   applyTheme(state.settings.theme||'dark',false);renderAll();
  }catch(e){if(epoch===uDBEpoch){uDBError='Загрузка не удалась: '+(e.message||'ошибка Firebase');if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
@@ -1402,6 +1402,47 @@ function uDBExport(){
   const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='UMOORA-'+(uDBError?'draft-':'')+uToday()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('JSON экспортирован');
  }catch(e){toast('Ошибка экспорта: '+e.message,'err')}
 }
+// Full structured archive: authenticated, read-only and bounded. Existing task import remains compatible.
+const U_ARCHIVE_PAGE=200,U_ARCHIVE_MAX_INCOME=2000;
+function uDBArchiveReady(){return uDBOwn()&&!uDBBusy&&!uDBPending&&!uDBError&&!uDBOther&&!uDBSignBusy&&!uIncomeJournal.pending&&navigator.onLine}
+function uDBArchiveContext(t){return uDBArchiveToken===t&&uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch&&uDBArchiveReady()}
+async function uDBArchiveIncome(t){
+ const rows=[],ids=new Set();let cursor=null;
+ do{
+  if(!uDBArchiveContext(t))throw Error('Профиль или данные изменились');
+  let q=uIncomeCollection(t.owner).orderBy(firebase.firestore.FieldPath.documentId()).limit(U_ARCHIVE_PAGE);
+  if(cursor)q=q.startAfter(cursor);
+  const page=await q.get({source:'server'});
+  if(!uDBArchiveContext(t))throw Error('Профиль или данные изменились');
+  const docs=page.docs;
+  for(const d of docs){if(ids.has(d.id))throw Error('Повтор ID в журнале');ids.add(d.id);rows.push(uIncomeRow(d.id,d.data()));if(rows.length>U_ARCHIVE_MAX_INCOME)throw Error('Журнал больше 2000 строк; экспортируй его по месяцам')}
+  if(docs.length<U_ARCHIVE_PAGE)return rows;
+  cursor=docs[docs.length-1];
+ }while(cursor);
+ return rows;
+}
+async function uDBArchiveExport(){
+ if(!uDBArchiveReady()||uDBArchiveToken){toast('Для архива обнови облако и дождись сохранения всех записей.','err');return}
+ const t={session:uDBSession,owner:uDBProfile,epoch:uDBEpoch,startedAt:new Date().toISOString()};uDBArchiveToken=t;uDBStatus();
+ try{
+  const before=await t.session.driver.read(t.owner);
+  if(!uDBArchiveContext(t))return;
+  if(uDBRevisionChanged(t.session.records,before)){uDBOther=true;throw Error('В облаке есть изменения; сначала обнови данные')}
+  const packed=UMOORAStore.pack(state);
+  // Read twice: a concurrent append or changing profile must not yield a silently partial journal.
+  const journal=await uDBArchiveIncome(t),verified=await uDBArchiveIncome(t);
+  if(!uDBArchiveContext(t))return;
+  if(!UMOORAStore.eq(journal,verified))throw Error('Журнал изменился во время экспорта. Повтори после обновления');
+  const after=await t.session.driver.read(t.owner);
+  if(!uDBArchiveContext(t))return;
+  if(uDBRevisionChanged(before,after)||!UMOORAStore.eq(packed,UMOORAStore.pack(state))){uDBOther=uDBRevisionChanged(t.session.records,after);throw Error('Данные изменились во время экспорта. Повтори после обновления')}
+  const records=Object.entries(packed).map(([id,row])=>({id,kind:row.kind,deleted:false,data:row.data}));
+  const payload={format:'umoora-v2-backup-v1',scope:'main-and-income',exportedAt:new Date().toISOString(),startedAt:t.startedAt,draft:false,records,incomeJournal:{format:'umoora-income-journal-v1',records:journal}};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),a=document.createElement('a'),url=URL.createObjectURL(blob);
+  a.href=url;a.download='UMOORA-archive-'+uToday()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Архив скачан · доходов: '+journal.length);
+ }catch(e){if(uDBArchiveToken===t&&uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch)toast('Архив не создан: '+(e.message||'ошибка чтения'),'err')}
+ finally{if(uDBArchiveToken===t){uDBArchiveToken=null;uDBStatus()}}
+}
 function uRenderDB(){
  const p=document.getElementById('panel-storage');if(!p)return;
  const records=uDBSession?.records||[],live=records.filter(r=>!r.deleted),dead=records.filter(r=>r.deleted).length;
@@ -1411,8 +1452,8 @@ function uRenderDB(){
  '<div class="dashboard-top"><div class="card"><div class="section-label"><h2>Синхронизация</h2><small>Firestore</small></div><div class="summary-row"><div class="summary-item"><b>'+live.length+'</b><span>Записей</span></div><div class="summary-item"><b>'+dead+'</b><span>Пустых отметок</span></div><div class="summary-item"><b>'+uDBPending+'</b><span>В очереди</span></div></div>'+
  '<div style="font-weight:650;font-size:15px">'+esc(uDBLabel())+'</div><p class="muted small">'+(uDBLast?'Последняя запись '+esc(uDBLast)+'. ':'')+'Нет автоматической перезаписи чужой версии. Для изменений с другого устройства обнови из облака.</p>'+
  (uDBError?'<p role="alert" style="color:var(--p3)">'+esc(uDBError)+'<br>Экспортируй черновик перед обновлением. Сохранение остановлено.</p>':'')+'</div>'+
- '<div class="card"><div class="section-label"><h2>Экспорт и восстановление</h2></div><p class="muted small">JSON сохраняет основные записи, но не отдельный журнал прочих доходов, токены и исходные вложения. Журнал экспортируется отдельно за каждый месяц. Из JSON можно восстановить только новые задачи; остальные разделы пока восстанавливаются вручную.</p><p><button class="btn ghost sm" onclick="uGo(\'income\')">Экспорт журнала доходов →</button></p>'+
- '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" onclick="document.getElementById(\'csvBtn\').click()">Экспорт CSV</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"></div></div></div>'+
+ '<div class="card"><div class="section-label"><h2>Экспорт и восстановление</h2></div><p class="muted small">Обычный JSON сохраняет основные записи. Архив добавляет весь отдельный журнал прочих доходов (до 2000 записей, только из синхронизированного облака). Исходные вложения и токены не включаются. Восстановление из JSON доступно только для новых задач; остальные разделы пока восстанавливаются вручную.</p><p><button class="btn ghost sm" onclick="uGo(\'income\')">Экспорт журнала доходов →</button></p>'+
+ '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" '+(!uDBArchiveReady()||uDBArchiveToken?'disabled':'')+' onclick="uDBArchiveExport()">'+(uDBArchiveToken?'Собираю архив…':'Архив с доходами')+'</button><button class="btn ghost" onclick="document.getElementById(\'csvBtn\').click()">Экспорт CSV</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"></div></div></div>'+
  '<div class="card"><div class="section-label"><h2>Версии записей</h2><small>Одна версия на документ</small></div>'+
  (live.length?live.slice(0,30).map(r=>'<div class="task-row"><div class="task-main"><div class="task-title">'+esc(r.kind==='task'?r.data.title:({finance:'Финансы',standup:'Стендап',notes:'Заметки',settings:'Настройки'}[r.kind]||r.kind))+'</div></div><span class="chip">v'+r.rev+'</span></div>').join(''):'<p class="muted small">Новых записей пока нет.</p>')+
  (live.length>30?'<p class="muted small">Показано 30 записей.</p>':'')+'</div>'+
