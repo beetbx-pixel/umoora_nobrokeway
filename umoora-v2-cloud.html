@@ -99,7 +99,7 @@
   .note-title{font-weight:700;font-size:.95rem}
   .note-meta{font-size:.75rem;color:var(--muted);margin-bottom:.35rem}
   .note-text{font-size:.9rem;white-space:pre-wrap}
-  .tag{display:inline-block;background:var(--card);border:1px solid var(--border);padding:.1rem .45rem;border-radius:999px;font-size:.7rem;margin-right:.25rem;margin-top:.35rem;cursor:pointer}
+  .tag{font-family:inherit;color:var(--text);display:inline-block;background:var(--card);border:1px solid var(--border);padding:.1rem .45rem;border-radius:999px;font-size:.7rem;margin-right:.25rem;margin-top:.35rem;cursor:pointer}
   .tag.active{background:var(--p1);color:#fff;border-color:var(--p1)}
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:100}
   .modal.hidden{display:none}
@@ -485,8 +485,12 @@ const U_PRI={urgent:'Высокий',normal:'Обычный',low:'Низкий'}
 const U_STATUS={open:'В работе',waiting:'Ожидание',done:'Готово'};
 let uSelected=null, uFilter={},uAssistMode='task';
 const uMod=id=>U_MODULES.find(m=>m.id===id)||U_MODULES[4];
-function uToday(){return ymd(new Date())}
-function uPlusDay(n){let d=new Date();d.setDate(d.getDate()+n);return ymd(d)}
+// Task deadlines and reminders share the Saint Petersburg calendar, not the device's timezone.
+const U_TASK_ZONE='Europe/Moscow';
+const U_TASK_CLOCK=new Intl.DateTimeFormat('en-GB',{timeZone:U_TASK_ZONE,year:'numeric',month:'2-digit',day:'2-digit'});
+function uToday(){const p=Object.fromEntries(U_TASK_CLOCK.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
+function uPlusDay(n){const d=new Date(uToday()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function uDateLabel(){return new Date().toLocaleDateString('ru-RU',{timeZone:U_TASK_ZONE,weekday:'long',day:'numeric',month:'long'})+' · МСК'}
 function uMakeId(){return 'task_'+(crypto.randomUUID?.()||Date.now().toString(36)+'_'+Math.random().toString(36).slice(2))}
 function uDemo(){
   const examples=[
@@ -514,6 +518,12 @@ function uSort(rows){
     if(sa!==sb)return sa-sb;
     return (a.due||'9999-12-31').localeCompare(b.due||'9999-12-31') || rank[a.priority]-rank[b.priority] || a.id.localeCompare(b.id)
   })
+}
+// Only actionable tasks get the daily focus; imminent deadlines outrank undated work, then priority.
+function uFocus(rows){
+ const today=uToday(),soon=uPlusDay(3),rank={urgent:0,normal:1,low:2};
+ const band=t=>t.due&&t.due<today?0:t.due===today?1:t.due&&t.due<=soon?2:t.priority==='urgent'?3:4;
+ return rows.filter(t=>t.status==='open'&&!t.demo).sort((a,b)=>band(a)-band(b)||(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||rank[a.priority]-rank[b.priority]||a.id.localeCompare(b.id))[0];
 }
 function uDue(t){
   if(!t.due)return 'Без срока';
@@ -587,7 +597,7 @@ function uGo(tab){
 }
 function uSelect(id){uSelected=id;uAssistMode='task';uRenderControl();uGo('today');setTimeout(()=>$('#u-assist')?.scrollIntoView({block:'nearest',behavior:'smooth'}),30)}
 function uBrief(){
- const tasks=uSort(uTasks()),focus=tasks.find(t=>t.status==='open'),t=tasks.find(t=>t.id===uSelected)||focus;
+ const tasks=uSort(uTasks()),focus=uFocus(tasks),t=tasks.find(t=>t.id===uSelected)||focus;
  if(uAssistMode==='summary'){
  const lines=tasks.filter(x=>x.status!=='done').slice(0,12).map(x=>'- '+uTaskGroup(x)+' / '+x.title+' / '+(x.due||'без срока')+' / '+U_STATUS[x.status]+(x.demo?' / пример':''));
  return '@jarvis. Дата: '+uToday()+'. UMOORA, список задач. '+(lines.length?'\n'+lines.join('\n'):'Открытых задач нет.')+'\nВыдели до трёх действий, уточни пробелы, не считай пример реальным событием.';
@@ -707,11 +717,11 @@ function uLegalEdit(id=null,kind='event'){
 }
 
 function uRenderControl(){
- const sorted=uSort(uTasks()),active=sorted.filter(t=>t.status!=='done'),working=active.filter(t=>t.status==='open'),focus=working[0],done=sorted.filter(t=>t.status==='done').length,soon=active.filter(t=>t.due&&t.due<=uPlusDay(3)).length;
- const todayLabel=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ const sorted=uSort(uTasks()),active=sorted.filter(t=>t.status!=='done'),focus=uFocus(sorted),done=sorted.filter(t=>t.status==='done').length,soon=active.filter(t=>t.due&&t.due<=uPlusDay(3)).length;
+ const todayLabel=uDateLabel();
  $('#panel-today').innerHTML=uPageHead('Сегодня',todayLabel,'<button class="btn primary" onclick="uEdit()">+ Новая задача</button>')+
  '<form class="capture" onsubmit="uCapture(event)"><input name="title" maxlength="160" aria-label="Быстрая запись" placeholder="Добавить задачу или вопрос…" required><select name="group" aria-label="Направление"><option value="auto">Автовыбор</option>'+uGroupOpts('')+'</select><button class="btn primary" type="submit">Добавить</button></form>'+
- '<div class="summary-row"><div class="summary-item"><b>'+active.length+'</b><span>Открыто</span></div><div class="summary-item"><b>'+soon+'</b><span>Срок в ближайшие 3 дня</span></div><div class="summary-item"><b>'+done+'</b><span>Готово</span><div class="progress-ring"><div style="width:'+(sorted.length?Math.round(done/sorted.length*100):0)+'%"></div></div></div></div>'+
+ '<div class="summary-row"><div class="summary-item"><b>'+active.length+'</b><span>Открыто</span></div><div class="summary-item"><b>'+soon+'</b><span>Срок ≤ 3 дней / просрочено</span></div><div class="summary-item"><b>'+done+'</b><span>Готово</span><div class="progress-ring"><div style="width:'+(sorted.length?Math.round(done/sorted.length*100):0)+'%"></div></div></div></div>'+
  '<div class="dashboard-top"><div class="card focus-card"><div class="eyebrow">Следующий шаг'+(focus?' · '+esc(uTaskGroup(focus)):'')+'</div>'+
  '<h2 class="focus-title">'+esc(focus?uTaskDisplay(focus):'Нет активных задач')+'</h2><div class="focus-meta">'+(focus?esc(uDue(focus)+' · '+U_PRI[focus.priority]+' приоритет'):'Добавь дело, чтобы начать.')+(focus?.demo?' · пример':'')+'</div>'+
  '<p class="focus-desc">'+esc(focus?.next||(focus?'Открой задачу и укажи следующий шаг.':'Все задачи выполнены или ожидают ответа.'))+'</p>'+
@@ -979,11 +989,11 @@ function uRenderDB(){
  const records=uDBSession?.records||[],live=records.filter(r=>!r.deleted),dead=records.filter(r=>r.deleted).length;
  p.innerHTML=uPageHead('Хранилище','Firebase · отдельная коллекция UMOORA 2.0')+
  '<div class="card"><div class="section-label"><h2>Аккаунт</h2><small>Google</small></div><p class="muted small">'+esc(uDBAccount?.email||'Вход не выполнен')+'</p>'+
- '<div class="data-tools"><button class="btn ghost" '+(uDBBusy||uDBPending||uDBSignBusy?'disabled':'')+' onclick="uDBLogout()">Выйти</button><button class="btn ghost" '+(uDBBusy||uDBPending?'disabled':'')+' onclick="uDBRefresh()">Обновить из облака</button></div></div>'+
+ '<div class="data-tools"><button class="btn ghost" '+(uDBBusy||uDBPending||uDBSignBusy?'disabled':'')+' onclick="uDBLogout()">Выйти</button><button class="btn ghost" '+(uDBBusy||uDBPending?'disabled':'')+' onclick="uDBQuickRefresh()">Обновить из облака</button></div></div>'+
  '<div class="dashboard-top"><div class="card"><div class="section-label"><h2>Синхронизация</h2><small>Firestore</small></div><div class="summary-row"><div class="summary-item"><b>'+live.length+'</b><span>Записей</span></div><div class="summary-item"><b>'+dead+'</b><span>Пустых отметок</span></div><div class="summary-item"><b>'+uDBPending+'</b><span>В очереди</span></div></div>'+
  '<div style="font-weight:650;font-size:15px">'+esc(uDBLabel())+'</div><p class="muted small">'+(uDBLast?'Последняя запись '+esc(uDBLast)+'. ':'')+'Нет автоматической перезаписи чужой версии. Для изменений с другого устройства обнови из облака.</p>'+
  (uDBError?'<p role="alert" style="color:var(--p3)">'+esc(uDBError)+'<br>Экспортируй черновик перед обновлением. Сохранение остановлено.</p>':'')+'</div>'+
- '<div class="card"><div class="section-label"><h2>Резервная копия</h2></div><p class="muted small">JSON сохраняет задачи и записи. Не включает токены, вебхуки, исходные файлы. Импорт добавляет только новые задачи.</p>'+
+ '<div class="card"><div class="section-label"><h2>Экспорт и восстановление</h2></div><p class="muted small">JSON сохраняет основные записи, но не отдельный журнал прочих доходов, токены и исходные вложения. Журнал экспортируется отдельно за каждый месяц. Из JSON можно восстановить только новые задачи; остальные разделы пока восстанавливаются вручную.</p><p><button class="btn ghost sm" onclick="uGo(\'income\')">Экспорт журнала доходов →</button></p>'+
  '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"></div></div></div>'+
  '<div class="card"><div class="section-label"><h2>Версии записей</h2><small>Одна версия на документ</small></div>'+
  (live.length?live.slice(0,30).map(r=>'<div class="task-row"><div class="task-main"><div class="task-title">'+esc(r.kind==='task'?r.data.title:({finance:'Финансы',standup:'Стендап',notes:'Заметки',settings:'Настройки'}[r.kind]||r.kind))+'</div></div><span class="chip">v'+r.rev+'</span></div>').join(''):'<p class="muted small">Новых записей пока нет.</p>')+
@@ -1019,6 +1029,7 @@ async function uDBFile(input){
 let state = uDBBlank(false);
 let notesQuery = '';
 let notesTag = '';
+let notesFormOwner=null,notesFormEpoch=-1;
 
 /* ============================================================
    FIREBASE
@@ -2129,7 +2140,8 @@ function renderCalendar(){
 
 let uIncomeJournal={owner:null,epoch:null,rows:[],month:'',status:'idle',more:false,pending:null};
 const U_INCOME_ID=/^income_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-function uIncomeMonth(){return uToday().slice(0,7)}
+// Keep the existing accounting-month convention; task timezone changes must not change financial totals.
+function uIncomeMonth(){return ymd(new Date()).slice(0,7)}
 function uIncomeReset(){uIncomeJournal={owner:null,epoch:null,rows:[],month:'',status:'idle',more:false,pending:null};uIncomeRender()}
 function uIncomeContext(j=uIncomeJournal){return j===uIncomeJournal&&uDBOwn()&&uDBProfile===j.owner&&uDBEpoch===j.epoch}
 function uIncomeCollection(owner){return uDBFirestore.collection('users').doc(owner).collection('umoora_v2_income')}
@@ -3027,28 +3039,32 @@ function openAddSpendModal(){
 /* ============================================================
    RENDER — NOTES
 ============================================================ */
-function renderNotes(){
-  const ordinaryNotes = state.notes.filter(n=>!uLegalReserved(n));
-  const allTags = [...new Set(ordinaryNotes.flatMap(n=>n.tags||[]))];
+function renderNotes(preserveDraft=true){
+  // Re-rendering a search/tag filter must not erase a new note. Never carry form data across profiles or refresh epochs.
+  const fields=['noteTitle','noteText','noteTags'];
+  const draft=preserveDraft&&uDBOwn()&&notesFormOwner===uDBSession&&notesFormEpoch===uDBEpoch?fields.map(id=>$('#'+id)?.value||''):null;
+  const ordinaryNotes = state.notes.filter(n=>n&&typeof n==='object'&&!uLegalReserved(n));
+  const tagsOf=n=>Array.isArray(n.tags)?n.tags.filter(t=>typeof t==='string'):[];
+  const allTags = [...new Set(ordinaryNotes.flatMap(tagsOf))];
   const filtered = ordinaryNotes.filter(n=>{
-    if(notesTag && !(n.tags||[]).includes(notesTag)) return false;
+    if(notesTag && !tagsOf(n).includes(notesTag)) return false;
     if(notesQuery){
       const q = notesQuery.toLowerCase();
-      return (n.title||'').toLowerCase().includes(q) || (n.text||'').toLowerCase().includes(q);
+      return String(n.title||'').toLowerCase().includes(q) || String(n.text||'').toLowerCase().includes(q);
     }
     return true;
   }).reverse();
 
-  const tagChips = allTags.map(t=>`<span class="tag ${notesTag===t?'active':''}" onclick="toggleTag('${esc(t)}')">${esc(t)}</span>`).join('');
+  const tagChips = allTags.map(t=>`<button type="button" class="tag ${notesTag===t?'active':''}" aria-pressed="${notesTag===t}" data-note-tag="${esc(t)}" onclick="toggleTag(this.dataset.noteTag)">${esc(t)}</button>`).join('');
   const list = filtered.map(n=>`
     <div class="note">
       <div class="note-title">${esc(n.title||'Без названия')}</div>
-      <div class="note-meta">${n.date||''}</div>
+      <div class="note-meta">${esc(n.date||'')}</div>
       <div class="note-text">${esc(n.text||'')}</div>
-      <div>${(n.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div>${tagsOf(n).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
       <div class="row" style="margin-top:.5rem">
-        <button class="btn ghost sm" onclick="editNote('${n.id}')">✏️</button>
-        <button class="btn danger sm" onclick="deleteNote('${n.id}')">🗑</button>
+        <button class="btn ghost sm" type="button" data-note-id="${esc(n.id)}" onclick="editNote(this.dataset.noteId)">✏️</button>
+        <button class="btn danger sm" type="button" data-note-id="${esc(n.id)}" onclick="deleteNote(this.dataset.noteId)">🗑</button>
       </div>
     </div>`).join('') || '<div class="muted small">Заметок нет</div>';
 
@@ -3073,6 +3089,8 @@ function renderNotes(){
       ${list}
     </div>
   `;
+  notesFormOwner=uDBSession;notesFormEpoch=uDBEpoch;
+  if(draft)fields.forEach((id,i)=>{$('#'+id).value=draft[i]});
 }
 
 /* ============================================================
@@ -3271,12 +3289,13 @@ function updateMaterial(v){
 }
 
 function saveNote(){
+  if(!uDBGuard())return;
   const title = $('#noteTitle').value.trim();
   const text = $('#noteText').value.trim();
   const tags = $('#noteTags').value.split(/\s+/).filter(Boolean);
   if(!title && !text) return toast('Добавь заголовок или текст', 'err');
   state.notes.push({ id:'n_'+Date.now(), title, text, tags, date: new Date().toLocaleDateString('ru-RU') });
-  saveState(); renderNotes(); toast('Изменено · проверь статус');
+  saveState(); renderNotes(false); toast('Изменено · проверь статус');
 }
 function editNote(id){
   const n = state.notes.find(x=>x.id===id);
@@ -3296,6 +3315,7 @@ function editNote(id){
   });
 }
 function deleteNote(id){
+  if(!uDBGuard())return;
   if(state.notes.some(x=>x?.id===id&&uLegalReserved(x)))return;
   if(!confirm('Удалить заметку?')) return;
   state.notes = state.notes.filter(x=>x.id!==id);
