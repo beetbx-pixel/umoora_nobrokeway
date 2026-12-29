@@ -744,6 +744,7 @@ input,textarea,select{font-size:16px}
  <section class="panel" id="panel-calendar"><h1 class="legacy-title">Календарь</h1><div id="u-cal-tasks"></div><div id="legacy-calendar"></div></section>
  <section class="panel" id="panel-notes"><h1 class="legacy-title">Заметки</h1><div id="legacy-notes"></div></section>
  <section class="panel" id="panel-screens"><h1 class="legacy-title">Скриншоты</h1><p class="muted small">OCR и оригиналы файлов отключены для проверки изоляции профилей. Ручной учёт трат доступен.</p><div id="legacy-screens"></div></section>
+<section class="panel" id="panel-docs"></section>
 <section class="panel" id="panel-storage"></section></main><div id="db-blocker" class="db-blocker"><div class="card cloud-gate"><div class="orbit"></div><h2 id="cloud-heading">Подключение к UMOORA</h2><p id="cloud-message" class="muted" role="status">Загружаю Firebase…</p><button class="btn primary" id="cloud-login" onclick="uDBLogin()" hidden>Войти через Google</button><button class="btn primary" id="cloud-retry" onclick="uDBRefresh()" hidden>Повторить загрузку</button><button class="btn ghost" id="cloud-out" onclick="uDBLogout()" hidden>Выйти</button><a class="legacy-link" href="./legacy.html">Старый трекер «Долги + Стендап»</a></div></div>
 
 <div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -1020,6 +1021,7 @@ function uDelete(id){
 }
 function uGo(tab){
  if(tab==='storage')uRenderDB();
+ if(tab==='docs')uRenderDocs();
  if(tab==='income'&&uDBOwn()&&!uDBBusy&&!uIncomeJournal.pending)uIncomeLoad(uIncomeContext()?uIncomeJournal.month||uIncomeMonth():uIncomeMonth());
  const b=$$('.tab').find(b=>b.dataset.tab===tab);if(!b)return;
  $$('.tab').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
@@ -1102,12 +1104,75 @@ function uLegalRows(notes){
  for(const n of reserved)ids.set(n.id,(ids.get(n.id)||0)+1);
  return {rows:reserved.map(uLegalRead).filter(r=>r&&ids.get(r.id)===1).sort((a,b)=>(b.legalRecord.date||'').localeCompare(a.legalRecord.date||'')||a.id.localeCompare(b.id)),invalid:reserved.filter(n=>!uLegalRead(n)||ids.get(n.id)!==1).length};
 }
+/* Private Drive links stored as ordinary profile notes, compatible with the 2.0 schema.
+   Only canonical Google document/folder URLs are rendered as links. Sharing stays in Drive. */
+function uDriveLink(value){
+ if(typeof value!=='string'||value.length>500)return null;
+ let u;try{u=new URL(value.trim())}catch{return null}
+ if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)return null;
+ if([...u.searchParams.keys()].some(k=>!['usp','id'].includes(k)))return null;
+ const idPattern='([A-Za-z0-9_-]{10,150})';
+ let p;
+ if(u.hostname==='drive.google.com'){
+  p=u.pathname.match(new RegExp('^/drive/(?:u/[0-9]+/)?folders/'+idPattern+'/?$'));
+  if(p)return 'https://drive.google.com/drive/folders/'+p[1];
+  p=u.pathname.match(new RegExp('^/file/d/'+idPattern+'(?:/view|/edit|/preview)?/?$'));
+  if(p)return 'https://drive.google.com/file/d/'+p[1]+'/view';
+  if(u.pathname==='/open'&&u.searchParams.getAll('id').length===1&&new RegExp('^'+idPattern+'$').test(u.searchParams.get('id')))return 'https://drive.google.com/open?id='+u.searchParams.get('id');
+ }
+ if(u.hostname==='docs.google.com'){
+  p=u.pathname.match(new RegExp('^/(document|spreadsheets|presentation)/d/'+idPattern+'(?:/edit|/view|/preview)?/?$'));
+  if(p)return 'https://docs.google.com/'+p[1]+'/d/'+p[2]+'/edit';
+ }
+ return null;
+}
+function uDocRows(notes){
+ const out=[],seen=new Set(),add=(title,url,kind,detail='')=>{
+  if(!url||seen.has(url))return;seen.add(url);out.push({title,url,kind,detail});
+ };
+ if(!Array.isArray(notes))return out;
+ for(const n of notes){
+  if(!n||uLegalReserved(n)||!Array.isArray(n.tags)||!n.tags.includes('архив'))continue;
+  const [first,...rest]=typeof n.text==='string'?n.text.split('\n'):[];
+  add(typeof n.title==='string'&&n.title?n.title:'Документ',uDriveLink(first),'Архив',rest.join('\n'));
+ }
+ for(const n of uLegalRows(notes).rows)add(n.title,uDriveLink(n.legalRecord.source),'Досье',n.text);
+ return out;
+}
+function uDocAnchor(url,label){
+ const safe=uDriveLink(url);return safe?'<a class="btn ghost sm" href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';
+}
+function uRenderDocs(){
+ const p=document.getElementById('panel-docs');if(!p)return;
+ if(!uDBOwn()||uDBBusy){p.replaceChildren();return}
+ const rows=uDocRows(state.notes);
+ p.innerHTML=uPageHead('Документы','Приватный каталог оригиналов, доказательств и материалов.','<button class="btn primary" onclick="uDocsAdd()">+ Привязать ссылку</button>')+
+ '<div class="card"><h3>Личный архив</h3><p class="muted small">Загружай оригиналы в личный Google Диск с доступом «Ограниченный», затем привязывай ссылки здесь. В UMOORA хранятся только карточки и ссылки, не сами файлы. Содержимое открывается на Диске под твоим аккаунтом; UMOORA не меняет права доступа и не проверяет их автоматически.</p><a class="btn ghost" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer">Открыть мой Google Диск ↗</a></div>'+
+ '<div class="card"><div class="section-label"><h2>Привязанные материалы</h2><small>'+rows.length+'</small></div>'+
+ (rows.length?rows.map(r=>'<article class="legal-entry"><div class="legal-entry-main"><h3>'+esc(r.title)+'</h3><p class="muted small">'+esc(r.kind)+'</p>'+(r.detail?'<div class="legal-details">'+esc(r.detail)+'</div>':'')+'</div>'+uDocAnchor(r.url,'Открыть ↗')+'</article>').join(''):'<div class="empty">Ссылок пока нет. Привяжи папку архива или конкретный документ. Ссылки из карточек досье появятся здесь автоматически.</div>')+
+ '<p class="muted small">Чтобы изменить или удалить привязку, открой исходную заметку либо карточку досье. Оригинал на Диске не удаляется.</p></div>';
+}
+function uDocsAdd(){
+ if(!uDBGuard()||!navigator.onLine)return;
+ const owner=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
+ openModal({title:'Привязать документ или папку',body:'<label>Название</label><input name="title" maxlength="160" required placeholder="Договор, архив, текст шуток…"><label>Ссылка на личный Google Диск</label><input name="url" type="url" required maxlength="500" placeholder="https://drive.google.com/…"><label>Описание / теги для поиска</label><textarea name="detail" maxlength="2500" rows="3"></textarea><p class="muted small">Убедись, что доступ к файлу ограниченный. Сохранится ссылка, не содержимое файла.</p>',
+ onSubmit:data=>{
+  if(owner!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()||!navigator.onLine){toast('Профиль или сеть изменились','err');return false}
+  const url=uDriveLink(data.url),title=String(data.title||'').trim();
+  if(!url||!title||title.length>160){toast('Нужны название и обычная ссылка Google Диска','err');return false}
+  if(uDocRows(state.notes).some(r=>r.url===url)){toast('Эта ссылка уже привязана','err');return false}
+  const detail=String(data.detail||'').trim().slice(0,2500);
+  state.notes.push({id:'n_'+crypto.randomUUID(),title,text:url+(detail?'\n'+detail:''),tags:['архив'],date:uToday()});
+  saveState();renderNotes();uRenderDocs();toast('Ссылка сохранена · проверь статус');
+ }});
+}
+
 function uLegalHTML(n){
  const r=n.legalRecord;
  return '<article class="legal-entry"><div class="legal-entry-main"><h3>'+esc(n.title)+'</h3>'+
  '<div class="task-meta"><span>'+esc(r.date||'Дата не указана')+'</span><span>·</span><span>'+esc(U_LEGAL_STATUS[r.status])+'</span></div>'+
  (n.text?'<div class="legal-details">'+esc(n.text)+'</div>':'')+
- (r.source?'<p class="muted small legal-source">Источник: '+esc(r.source)+'</p>':'')+'</div>'+
+ (r.source?'<p class="muted small legal-source">Источник: '+esc(r.source)+'</p>'+uDocAnchor(r.source,'Открыть оригинал ↗'):'')+'</div>'+
  '<button type="button" class="btn ghost sm" aria-label="Изменить карточку" onclick="uLegalEdit(\''+n.id+'\')">Изменить</button></article>'
 }
 function uLegalView(){
@@ -1116,7 +1181,7 @@ function uLegalView(){
  return '<div class="card legal-register"><div class="section-label"><h2>'+esc(title)+'</h2><button class="btn ghost sm" type="button" onclick="uLegalEdit(null,\''+kind+'\')">+ Добавить</button></div>'+
  '<p class="muted small">'+esc(hint)+'</p>'+
  (items.length?items.map(uLegalHTML).join(''):'<div class="empty">Пока нет карточек.</div>')+'</div>'};
- return '<div class="legal-module"><div class="card legal-summary"><div class="section-label"><h2>Досье</h2><small>Метаданные</small></div><p class="muted small">Фиксируй факты, сроки и наличие подтверждений. Вложения не загружаются; храни оригиналы отдельно. Статус карточки не означает юридическую оценку.</p>'+
+ return '<div class="legal-module"><div class="card legal-summary"><div class="section-label"><h2>Досье</h2><small>Метаданные</small></div><p class="muted small">Фиксируй факты, сроки и наличие подтверждений. Вложения не загружаются; привяжи личную ссылку Google Диска в поле «Источник». Статус карточки не означает юридическую оценку.</p>'+
  (invalid?'<p class="muted small" role="status">Не отображено карточек с неизвестным форматом или повтором ID: '+invalid+'. Они сохранены в базе без изменений.</p>':'')+'</div>'+
  section('event','Хронология','Даты и факты: обращение, ответ, оплата, вручение документа.')+
  section('evidence','Реестр доказательств','Что есть, что запросить и где лежит оригинал.')+'</div>'
@@ -1138,7 +1203,7 @@ function uLegalEdit(id=null,kind='event'){
  '<label>Дата факта или документа (если известна)</label><input type="date" name="date" value="'+esc(v.legalRecord.date)+'">'+
  '<label>Статус</label><select name="status">'+uOpts(U_LEGAL_STATUS,v.legalRecord.status)+'</select>'+
  '<label>Описание / что известно</label><textarea name="text" maxlength="3000" rows="4">'+esc(v.text)+'</textarea>'+
- '<label>Источник / где хранится оригинал</label><input name="source" maxlength="300" value="'+esc(v.legalRecord.source)+'" placeholder="Например: бумажная папка, договор №…">'+
+ '<label>Источник / где хранится оригинал</label><input name="source" maxlength="300" value="'+esc(v.legalRecord.source)+'" placeholder="Бумажная папка или ссылка Google Диска">'+
  '<p class="muted small">Не добавляй пароли, банковские реквизиты или секретные ссылки. Оригиналы документов остаются у тебя.</p>',
  onSubmit:data=>{
   if(owner!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()){toast('Профиль или данные изменились. Открой карточку заново.','err');return false}
@@ -1262,6 +1327,7 @@ function uDBStatus(){
  const refresh=document.getElementById('cloudRefresh');if(refresh){refresh.disabled=!uDBOwn()||uDBBusy||uDBPending>0||uDBSignBusy||!navigator.onLine;refresh.classList.toggle('has-update',uDBOther);}
  const top=document.getElementById('cloudAccount');if(top)top.disabled=uDBSignBusy;uiStatus();
  const p=document.getElementById('panel-storage');if(p?.classList.contains('active'))uRenderDB();
+ if(document.getElementById('panel-docs')?.classList.contains('active'))uRenderDocs();
  const b=document.getElementById('db-blocker');if(!b)return;
  b.hidden=!!(uDBOwn()&&!uDBBusy);
  for(const el of document.querySelectorAll('main, .sidebar, .topbar'))el.inert=!b.hidden;
@@ -1445,6 +1511,82 @@ async function uDBArchiveExport(){
  }catch(e){if(uDBArchiveToken===t&&uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch)toast('Архив не создан: '+(e.message||'ошибка чтения'),'err')}
  finally{if(uDBArchiveToken===t){uDBArchiveToken=null;uDBStatus()}}
 }
+/* Dry run only: compare archive data with the active profile; never modify a record. */
+function uBackupPreflight(raw,current,currentIncome=null){
+ if(!raw||typeof raw!=='object'||raw.format!=='umoora-v2-backup-v1'||!Array.isArray(raw.records)||raw.records.length>2000)throw Error('Неизвестный формат или слишком много записей');
+ const totals={same:0,missing:0,conflict:0,onlyCurrent:0},rows=[],ids=new Set();
+ const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
+ const compare=(id,kind,data,old)=>{
+  const change=old===undefined?'missing':UMOORAStore.eq(data,old)?'same':'conflict';
+  totals[change]++;rows.push({id,kind,change,title:kind==='task'&&typeof data.title==='string'?data.title:''});
+ };
+ const kinds=['finance','standup','notes','settings'];
+ for(const r of raw.records){
+  if(!plain(r)||typeof r.id!=='string'||!plain(r.data)||r.deleted!==false||ids.has(r.id))throw Error('Неверная или повторяющаяся запись архива');
+  if(r.kind==='task'){
+   // Apply the same existing validator used before writes, without actually writing.
+   UMOORAStore.validateWrites([{id:r.id,kind:r.kind,expected:0,deleted:false,data:r.data}]);
+   if(r.data.demo!==false)throw Error('Демонстрационная задача в архиве');
+  }else if(!kinds.includes(r.kind)||r.id!==r.kind)throw Error('Неизвестный раздел архива');
+  ids.add(r.id);
+  const old=Object.hasOwn(current,r.id)?current[r.id]:undefined;
+  if(old&&old.kind!==r.kind)throw Error('Несовместимый тип записи');
+  compare(r.id,r.kind,r.data,old?.data);
+ }
+ for(const id of Object.keys(current))if(!ids.has(id)){totals.onlyCurrent++;rows.push({id,kind:current[id].kind,change:'onlyCurrent',title:current[id].kind==='task'?current[id].data.title:''})}
+ let income=null;
+ if(Object.hasOwn(raw,'incomeJournal')){
+  const journal=raw.incomeJournal;
+  if(!plain(journal)||journal.format!=='umoora-income-journal-v1'||!Array.isArray(journal.records)||journal.records.length>U_ARCHIVE_MAX_INCOME)throw Error('Некорректный архив доходов');
+  const found=new Map(),existing=new Map((currentIncome||[]).map(r=>[r.id,r]));
+  income={archived:journal.records.length,checked:Array.isArray(currentIncome),same:0,missing:0,conflict:0,onlyCurrent:0};
+  for(const r of journal.records){
+   if(!plain(r)||found.has(r.id))throw Error('Повтор или неверный формат дохода');
+   const v=uIncomeRow(r.id,r);found.set(r.id,v);
+   if(income.checked){
+    const old=existing.get(v.id);income[!old?'missing':UMOORAStore.eq(v,old)?'same':'conflict']++;
+   }
+  }
+  if(income.checked)for(const id of existing.keys())if(!found.has(id))income.onlyCurrent++;
+ }
+ return {totals,rows,income,draft:raw.draft===true};
+}
+async function uDBInspectBackup(input){
+ const f=input.files?.[0];input.value='';if(!f)return;
+ if(f.size>8000000){toast('Файл слишком большой для проверки','err');return}
+ if(!uDBGuard())return;
+ const t={session:uDBSession,owner:uDBProfile,epoch:uDBEpoch};
+ const own=()=>uDBOwn()&&!uDBBusy&&uDBSession===t.session&&uDBProfile===t.owner&&uDBEpoch===t.epoch;
+ try{
+  const raw=JSON.parse(await f.text());if(!own())return;
+  const packed=UMOORAStore.pack(state),plan=uBackupPreflight(raw,packed);
+  // Only fully authenticated, stable server reads establish income-journal coverage.
+  let checked=plan;
+  if(plan.income&&uDBArchiveReady()&&!uDBArchiveToken){
+   uDBArchiveToken=t;
+   try{
+    const before=await t.session.driver.read(t.owner);
+    if(uDBArchiveContext(t)&&!uDBRevisionChanged(t.session.records,before)){
+     const income=await uDBArchiveIncome(t),verified=await uDBArchiveIncome(t),after=await t.session.driver.read(t.owner);
+     if(uDBArchiveContext(t)&&!uDBRevisionChanged(before,after)&&UMOORAStore.eq(income,verified)&&UMOORAStore.eq(packed,UMOORAStore.pack(state)))checked=uBackupPreflight(raw,packed,income);
+    }
+   }catch{/* No claim of complete income comparison on partial or failed read. */}
+   finally{if(uDBArchiveToken===t)uDBArchiveToken=null}
+  }
+  if(!own())return;
+  if(!UMOORAStore.eq(packed,UMOORAStore.pack(state))){toast('Данные изменились во время проверки. Повтори проверку.','err');return}
+  const labels={same:'Совпадает',missing:'Нет в текущем профиле',conflict:'Отличается',onlyCurrent:'Только в текущем профиле'},kindLabels={finance:'Финансы',standup:'Стендап',notes:'Заметки и досье',settings:'Настройки',task:'Задача'};
+  const stats=(tot)=>Object.entries(labels).map(([k,l])=>'<div class="summary-item"><b>'+tot[k]+'</b><span>'+l+'</span></div>').join('');
+  const inc=checked.income;
+  openModal({title:'Проверка резервной копии',submitText:'Готово',body:'<p class="muted small">Только сравнение. Никаких записей, удалений или восстановления не выполняется. Отличия требуют отдельной проверки. Оригиналы файлов в JSON не входят.</p>'+
+    (checked.draft?'<p role="alert">Это архив несохранённого черновика.</p>':'')+
+    '<div class="summary-row">'+stats(checked.totals)+'</div><div style="max-height:180px;overflow:auto">'+checked.rows.slice(0,100).map(r=>'<div class="task-row"><span>'+esc(r.title||kindLabels[r.kind])+'</span><span class="muted small">'+esc(labels[r.change])+'</span></div>').join('')+'</div>'+
+    (checked.rows.length>100?'<p class="muted small">Показано 100 строк.</p>':'')+
+    (inc?'<h3>Отдельный журнал доходов</h3><p>В архиве: '+inc.archived+'</p>'+(inc.checked?'<div class="summary-row">'+stats(inc)+'</div>':'<p class="muted small">Журнал в архиве проверен по формату; сравнение с облаком не подтверждено.</p>'):'<p class="muted small">Этот JSON не включает отдельный журнал доходов.</p>')+
+    '<p class="muted small">Автоматический импорт по-прежнему только для новых задач.</p>',onSubmit:()=>{}});
+ }catch(e){if(own())toast('Архив не проверен: '+(e.message||'ошибка чтения'),'err')}
+}
+
 function uRenderDB(){
  const p=document.getElementById('panel-storage');if(!p)return;
  const records=uDBSession?.records||[],live=records.filter(r=>!r.deleted),dead=records.filter(r=>r.deleted).length;
@@ -1455,7 +1597,7 @@ function uRenderDB(){
  '<div style="font-weight:650;font-size:15px">'+esc(uDBLabel())+'</div><p class="muted small">'+(uDBLast?'Последняя запись '+esc(uDBLast)+'. ':'')+'Нет автоматической перезаписи чужой версии. Для изменений с другого устройства обнови из облака.</p>'+
  (uDBError?'<p role="alert" style="color:var(--p3)">'+esc(uDBError)+'<br>Экспортируй черновик перед обновлением. Сохранение остановлено.</p>':'')+'</div>'+
  '<div class="card"><div class="section-label"><h2>Экспорт и восстановление</h2></div><p class="muted small">Обычный JSON сохраняет основные записи. Архив добавляет весь отдельный журнал прочих доходов (до 2000 записей, только из синхронизированного облака). Исходные вложения и токены не включаются. Восстановление из JSON доступно только для новых задач; остальные разделы пока восстанавливаются вручную.</p><p><button class="btn ghost sm" onclick="uGo(\'income\')">Экспорт журнала доходов →</button></p>'+
- '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" '+(!uDBArchiveReady()||uDBArchiveToken?'disabled':'')+' onclick="uDBArchiveExport()">'+(uDBArchiveToken?'Собираю архив…':'Архив с доходами')+'</button><button class="btn ghost" onclick="document.getElementById(\'csvBtn\').click()">Экспорт CSV</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"></div></div></div>'+
+ '<div class="data-tools"><button class="btn primary" onclick="uDBExport()">Экспорт JSON</button><button class="btn ghost" '+(!uDBArchiveReady()||uDBArchiveToken?'disabled':'')+' onclick="uDBArchiveExport()">'+(uDBArchiveToken?'Собираю архив…':'Архив с доходами')+'</button><button class="btn ghost" onclick="document.getElementById(\'csvBtn\').click()">Экспорт CSV</button><button class="btn ghost" '+(uDBBusy||uDBError?'disabled':'')+' onclick="document.getElementById(\'db-import\').click()">Импорт задач</button><input id="db-import" hidden type="file" accept=".json,application/json" onchange="uDBFile(this)"><button class="btn ghost" onclick="document.getElementById(\'db-inspect-backup\').click()">Проверить архив</button><input id="db-inspect-backup" hidden type="file" accept=".json,application/json" onchange="uDBInspectBackup(this)"></div></div></div>'+
  '<div class="card"><div class="section-label"><h2>Версии записей</h2><small>Одна версия на документ</small></div>'+
  (live.length?live.slice(0,30).map(r=>'<div class="task-row"><div class="task-main"><div class="task-title">'+esc(r.kind==='task'?r.data.title:({finance:'Финансы',standup:'Стендап',notes:'Заметки',settings:'Настройки'}[r.kind]||r.kind))+'</div></div><span class="chip">v'+r.rev+'</span></div>').join(''):'<p class="muted small">Новых записей пока нет.</p>')+
  (live.length>30?'<p class="muted small">Показано 30 записей.</p>':'')+'</div>'+
@@ -3861,7 +4003,7 @@ function ico(name,size=18){
 }
 const mark='<svg class="umark" width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M5 6v13a13 13 0 0 0 26 0V6M13.5 6v13a4.5 4.5 0 0 0 9 0V6" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/></svg>';
 const menuSections=[
- ['', [['today','LayoutDashboard','Сегодня'],['calendar','CalendarDays','Календарь'],['notes','NotebookPen','Заметки']]],
+ ['', [['today','LayoutDashboard','Сегодня'],['calendar','CalendarDays','Календарь'],['notes','NotebookPen','Заметки'],['docs','FileText','Документы']]],
  ['Направления',[['legal','Scale','Юристы'],['finance','Wallet','Финансы'],['work','BriefcaseBusiness','Заработок'],['standup','MicVocal','Стендап'],['life','Heart','Личное']]],
  ['Инструменты',[['debts','Landmark','Долги'],['income','Coins','Доход и бюджет'],['screens','Images','Скриншоты'],['backlog','Wrench','Улучшения'],['storage','Database','Хранилище']]]
 ];
@@ -4133,8 +4275,9 @@ function uSearchRows(s,income=[]){
  };
  for(const [,items] of menuSections)for(const [tab,,label] of items)add(tab,'Раздел',label,[]);
  for(const t of arr(s.lifeTasks))if(t&&!t.demo&&typeof t.title==='string')add(viewGroup(t),'Задача',uTaskDisplay(t),[uTaskGroup(t),t.next,U_STATUS[t.status],t.due],t.id);
- for(const n of arr(s.notes))if(n&&!uLegalReserved(n))add('notes','Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
+ for(const n of arr(s.notes))if(n&&!uLegalReserved(n)&&!uDocRows([n]).length)add('notes','Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
  for(const n of uLegalRows(s.notes).rows)add('legal',n.legalRecord.kind==='evidence'?'Доказательство':'Событие досье',n.title,[n.text,n.legalRecord.source,n.date,U_LEGAL_STATUS[n.legalRecord.status]],n.id);
+ for(const d of uDocRows(s.notes))add('docs','Документ',d.title,[d.kind,d.detail]);
  for(const j of arr(s.jokes))if(j)add('standup','Шутка',j.title||'Без заголовка',[j.text,j.tags,j.date],j.id);
  for(const o of arr(s.oneTime))if(o)add(o.type==='standup'?'calendar':'income',o.type==='standup'?'Выступление':'Разовый расход',o.name,[o.date,o.amount],o.id);
  for(const d of arr(s.debts))if(d)add('debts','Долг',d.name,[d.note,d.current,d.initial,d.rate,d.minPayment],d.id);
@@ -4324,6 +4467,7 @@ function renderAll(){
   renderNotes();
   uRenderControl();
   uRenderDB();
+  uRenderDocs();
 }
 uDBInit();
 </script>

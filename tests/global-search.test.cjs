@@ -3,8 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');
 const script=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const part=(a,b)=>{const i=script.indexOf(a),j=script.indexOf(b,i+a.length);assert.ok(i>=0&&j>i);return script.slice(i,j)};
-const context=()=>{const c=vm.createContext({});vm.runInContext(
- part('const U_MODULES =','function uMakeId')+'\n'+part('const U_BACKLOG_PREFIX=','function uBacklogTitle')+'\n'+part('const U_LEGAL_KINDS=','function uLegalHTML')+'\n'+part('const menuSections=[','const vInitial=')+'\n'+part('function viewGroup(t)','function cat(t)')+'\n'+part('function categoryLabel(cat)','/* ============================================================')+'\n'+part('function uIncomeRub','function uIncomeRender')+'\n'+part('const U_SEARCH_EN=','function uSearchOwn(t)'),c);return c};
+const context=()=>{const c=vm.createContext({URL});vm.runInContext(
+ part('const U_MODULES =','function uMakeId')+'\n'+part('const U_BACKLOG_PREFIX=','function uBacklogTitle')+'\n'+part('const U_LEGAL_KINDS=','function uLegalHTML')+'\n'+part('const menuSections=[','const vInitial=')+'\n'+part('function viewGroup(t)','function cat(t)')+'\n'+part('function uDriveLink(value)','function uDocAnchor')+'\n'+part('function categoryLabel(cat)','/* ============================================================')+'\n'+part('function uIncomeRub','function uIncomeRender')+'\n'+part('const U_SEARCH_EN=','function uSearchOwn(t)'),c);return c};
 const run=(c,s)=>vm.runInContext(s,c);
 test('Russian/English layout, case, ё and middle two letters',()=>{
  const c=context();c.rows=[{title:'Стендап',kind:'Раздел',detail:'',tab:'standup'},{title:'Единство',kind:'Доказательство',detail:'Ёлка',tab:'legal'},{title:'English',kind:'Заметка',detail:'',tab:'notes'}];
@@ -26,8 +26,9 @@ test('exact and title matches before body and layout; multiple words across fiel
 });
 test('all supported data sections, legal evidence source, text, tags and income',()=>{
  const c=context();c.state={lifeTasks:[{id:'a',group:'work',title:'Монтаж',next:'Новый заказ',status:'open',demo:false},{id:'b',group:'life',title:'демо секрет',demo:true}],notes:[{id:'n',title:'Мысль',text:'ход конём',tags:['муха']},{id:'n_legal_doc',title:'Договор',text:'расчёт',tags:['legal'],date:'',legalRecord:{v:1,kind:'evidence',date:'',source:'Папка альфа',status:'verify'}},{id:'n_legal_bad',title:'несовместимая секретная карточка',legalRecord:{v:100}}],jokes:[{title:'Шутка про кота',text:'панчлайн',tags:['юмор']}],oneTime:[{type:'standup',name:'Открытый микрофон',date:'2027-01-03T19:00'}],debts:[{id:'d',name:'Кредитор',note:'кредит',current:123}],payments:[{debtId:'d',note:'внесено',amount:12}],spends:[{merchant:'Булочная',category:'food',amount:45}],shifts:[{total:999,hours:14}],reserve:{log:[{type:'in',note:'Накопления',amount:100}]},budget:{monthlyIncome:42,expenses:[{name:'Интернет',amount:100}]},settings:{sheetsUrl:'secret-webhook'},fcmToken:'secret-token',screens:[{text:'secret-screen'}]};
+ c.state.notes.push({id:'n_archive',title:'Приватный архив',text:'https://drive.google.com/drive/folders/test_folder_12345\nХранение',tags:['архив']});
  c.income=[{title:'Подработка',amountMinor:350000,date:'2026-12-29'}];
- const checks={заказ:'Задача',коном:'Заметка',муха:'Заметка',альфа:'Доказательство',панчлайн:'Шутка',микрофон:'Выступление',кредитор:'Долг',внесено:'Платёж',булочная:'Расход',999:'Смена',накопления:'Резерв',интернет:'Бюджет',подработка:'Доход'};
+ const checks={заказ:'Задача',коном:'Заметка',муха:'Заметка',альфа:'Доказательство',панчлайн:'Шутка',микрофон:'Выступление',кредитор:'Долг',внесено:'Платёж',булочная:'Расход',999:'Смена',накопления:'Резерв',интернет:'Бюджет',подработка:'Доход',хранение:'Документ'};
  // ё folds to е, but plain е in ход конём is a real substring.
  for(const [q,k] of Object.entries(checks)){c.q=q==='коном'?'конем':q;const found=run(c,'uSearchRank(uSearchRows(state,income),q).rows');assert.ok(found.some(r=>r.kind===k),q)}
  for(const q of ['secret','демо секрет','несовместимая']){c.q=q;assert.equal(run(c,'uSearchRank(uSearchRows(state,income),q).total'),0)}
