@@ -471,7 +471,7 @@ body:has(dialog[open]),body:has(.modal:not(.hidden)){overflow:hidden}
 .tab.active .ui-ico{color:var(--accent)}
 .tab span{margin-left:auto;font-size:11.5px;font-weight:650;color:var(--muted);font-variant-numeric:tabular-nums}
 .vlabel{color:var(--hint);font-size:10px;letter-spacing:.115em;text-transform:uppercase;font-weight:780;margin:24px 0 9px}
-.g-legal{--tint:#ad98ff}.g-finance{--tint:#65d5ae}.g-work{--tint:#72b1ff}.g-standup{--tint:#ffb573}.g-life{--tint:#fb91bc}.g-backlog{--tint:#a0a9ba}
+.g-legal{--tint:#ad98ff}.g-finance{--tint:#65d5ae}.g-work{--tint:#72b1ff}.g-standup{--tint:#ffb573}.g-life{--tint:#fb91bc}.g-backlog{--tint:#a0a9ba}.g-rocket{--tint:#74c9ff}
 [data-theme=light] .g-legal{--tint:#684bc7}[data-theme=light] .g-finance{--tint:#0e7e5c}[data-theme=light] .g-work{--tint:#2d6cbb}[data-theme=light] .g-standup{--tint:#a75311}[data-theme=light] .g-life{--tint:#ab427f}[data-theme=light] .g-backlog{--tint:#566070}
 .vprofile{margin-top:auto;border-top:1px solid var(--border);padding-top:12px}
 #cloudAccount{padding:9px 8px;display:flex;align-items:center;width:100%;text-align:left;gap:11px;font-size:13px;border-radius:11px}
@@ -738,6 +738,7 @@ input,textarea,select{font-size:16px}
  <section class="panel" id="panel-work"></section>
  <section class="panel" id="panel-standup"><div id="standup-tasks"></div><div id="legacy-standup"></div></section>
  <section class="panel" id="panel-life"></section>
+<section class="panel" id="panel-rocket"></section>
  <section class="panel" id="panel-backlog"></section>
  <section class="panel" id="panel-debts"><h1 class="legacy-title">Долги</h1><div id="legacy-debts"></div></section>
  <section class="panel" id="panel-income"><h1 class="legacy-title">Доход и бюджет</h1><div id="u-income-journal"></div><div id="legacy-income"></div></section>
@@ -948,8 +949,41 @@ function uNormalizeTasks(rows){return (Array.isArray(rows)?rows:[]).filter(t=>t&
 function uTasks(){return state.lifeTasks||[]}
 const U_BACKLOG_PREFIX="[UMOORA] ";
 function uIsBacklog(t){return !!(t&&t.group==="life"&&t.demo===false&&typeof t.title==="string"&&t.title.startsWith(U_BACKLOG_PREFIX)&&t.title.slice(U_BACKLOG_PREFIX.length).trim())}
-function uTaskDisplay(t){return uIsBacklog(t)?t.title.slice(U_BACKLOG_PREFIX.length):t.title}
-function uTaskGroup(t){return uIsBacklog(t)?"Проблемы и улучшения":uMod(t.group).name}
+/* Rocket League is a view over existing tasks, not a new cloud collection.
+   The public daily schedule is calculated, not written to the user's database. */
+const U_ROCKET_PREFIX='[RL] ';
+const U_ROCKET_SOURCE='https://www.epicgames.com/help/c-37599050/c-0/a16700419?lang=en-US';
+const U_ROCKET_WEEKEND_SOURCE='https://www.rocketleague.com/news/rocket-league-patch-notes-season-18-live';
+const U_ROCKET_COMMUNITY='https://discord.com/servers/rocket-league-ru-599594857425534988';
+function uIsRocket(t){return !!(t&&t.group==='life'&&t.demo===false&&typeof t.title==='string'&&t.title.startsWith(U_ROCKET_PREFIX)&&t.title.slice(U_ROCKET_PREFIX.length).trim())}
+function uRocketTitle(v){const plain=String(v||'').trim().replace(/^(?:\[RL\](?:\s+|$))+/, '').trim();return plain?U_ROCKET_PREFIX+plain.slice(0,160-U_ROCKET_PREFIX.length):''}
+function uRocketSlots(day){
+ if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return [];
+ const d=new Date(day+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==day)return [];
+ const rows=[{time:'18:00',verified:true},{time:'22:00',verified:true}];
+ // Psyonix's March 2025 release notes introduced a weekend slot at 11 UTC.
+ // The current public support table does not show it; never count it as confirmed.
+ if(d.getUTCDay()===0||d.getUTCDay()===6)rows.unshift({time:'14:00',verified:false});
+ return rows.map(r=>({...r,day,format:'2×2',region:'Europe'}));
+}
+function uRocketScheduleHTML(day){
+ const rows=uRocketSlots(day);if(!rows.length)return '';
+ return '<div class="card"><div class="section-label"><h2>Rocket League · Europe · 2×2</h2><small>'+esc(day)+' · МСК</small></div>'+
+ rows.map(r=>'<div class="cal-item"><div class="cal-date">'+esc(r.time)+'</div><div class="cal-body"><strong>2×2 Soccar</strong><div class="cal-sub">'+(r.verified?'Официальный автотурнир · бесплатно':'Слот из патчноута · проверь в меню игры')+'</div></div></div>').join('')+
+ '<p class="muted small">Расписание Epic сверено 29.12.2026. Слоты могут меняться; проверь меню «Играть → Турниры», регион Europe. Не означает регистрацию.</p><a class="btn ghost sm" href="'+U_ROCKET_SOURCE+'" rel="noopener noreferrer" target="_blank">Официальное расписание ↗</a> <a class="btn ghost sm" href="'+U_ROCKET_WEEKEND_SOURCE+'" rel="noopener noreferrer" target="_blank">14:00 по выходным: источник ↗</a></div>';
+}
+function uRocketView(){
+ const rows=uSort(uTasks().filter(uIsRocket)),filter=uFilter.rocket||'all',visible=rows.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
+ return uPageHead('Rocket League','Автотурниры 2×2 · комьюнити 1×1 и 2×2 · время МСК','<button class="btn primary" onclick="uEdit(null,\'rocket\')">+ Турнир</button>')+
+ uRocketScheduleHTML(uToday())+
+ '<div class="card"><div class="section-label"><h2>Турниры комьюнити</h2><button class="btn ghost sm" type="button" onclick="uEdit(null,\'rocket\')">+ Добавить</button></div><p class="muted small">Сюда заносятся подтверждённые турниры 1×1 и 2×2 и их даты. Указывай формат в названии, время МСК и условия регистрации в описании. Датированные записи видны в общем календаре.</p>'+
+ '<a class="btn ghost sm" href="'+U_ROCKET_COMMUNITY+'" target="_blank" rel="noopener noreferrer">Rocket League (RU) · Discord ↗</a><p class="muted small">Сообщество сообщает о еженедельных турнирах; конкретные анонсы требуют проверки.</p>'+
+ '<div class="task-tools"><select aria-label="Фильтр турниров" onchange="uFilter.rocket=this.value;uRenderControl()">'+uOpts({all:'Все турниры',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},filter)+'</select></div>'+
+ (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">Подтверждённых записей пока нет.</div>')+'</div>';
+}
+
+function uTaskDisplay(t){return uIsBacklog(t)?t.title.slice(U_BACKLOG_PREFIX.length):uIsRocket(t)?t.title.slice(U_ROCKET_PREFIX.length):t.title}
+function uTaskGroup(t){return uIsBacklog(t)?"Проблемы и улучшения":uIsRocket(t)?"Rocket League":uMod(t.group).name}
 function uBacklogTitle(v){const plain=String(v||"").trim().replace(/^(?:\[UMOORA\](?:\s+|$))+/,"").trim();return plain?U_BACKLOG_PREFIX+plain.slice(0,160-U_BACKLOG_PREFIX.length):""}
 function uSort(rows){
   const rank={urgent:0,normal:1,low:2};
@@ -963,7 +997,7 @@ function uSort(rows){
 function uFocus(rows){
  const today=uToday(),soon=uPlusDay(3),rank={urgent:0,normal:1,low:2};
  const band=t=>t.due&&t.due<today?0:t.due===today?1:t.due&&t.due<=soon?2:t.priority==='urgent'?3:4;
- return rows.filter(t=>t.status==='open'&&!t.demo).sort((a,b)=>band(a)-band(b)||(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||rank[a.priority]-rank[b.priority]||a.id.localeCompare(b.id))[0];
+ return rows.filter(t=>t.status==='open'&&!t.demo&&!uIsRocket(t)).sort((a,b)=>band(a)-band(b)||(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||rank[a.priority]-rank[b.priority]||a.id.localeCompare(b.id))[0];
 }
 function uDue(t){
   if(!t.due)return 'Без срока';
@@ -979,7 +1013,7 @@ function uGuess(s){return /юрист|договор|банкрот|претен
 function uAdd(title,group='auto',next='',due='',priority='normal',status='open'){
  if(!uDBGuard())return false;
  title=String(title||'').trim();if(!title)return false;
- state.lifeTasks.push({id:uMakeId(),group:title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()?'life':group==='auto'?uGuess(title):uMod(group).id,title:title.slice(0,160),next:String(next||'').slice(0,1000),due:due||'',priority,status,demo:false,createdAt:new Date().toISOString()});
+ state.lifeTasks.push({id:uMakeId(),group:(title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()||title.startsWith(U_ROCKET_PREFIX)&&title.slice(U_ROCKET_PREFIX.length).trim())?'life':group==='auto'?uGuess(title):uMod(group).id,title:title.slice(0,160),next:String(next||'').slice(0,1000),due:due||'',priority,status,demo:false,createdAt:new Date().toISOString()});
  saveState();uRenderControl();toast('Задача добавлена');return true;
 }
 function uCapture(e,group='auto'){
@@ -993,21 +1027,22 @@ function uEdit(id=null,group='life'){
  const old=id?uTasks().find(x=>x.id===id):null;
  if(id&&!old)return;
  const technical=old?uIsBacklog(old):group==='backlog';
- const t=old||{title:'',next:'',group:technical?'life':group,priority:'normal',due:'',status:'open'};
+ const rocket=old?uIsRocket(old):group==='rocket';
+ const t=old||{title:'',next:'',group:technical||rocket?'life':group,priority:'normal',due:'',status:'open'};
  const session=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
- openModal({title:technical?(old?'Изменить проблему / улучшение':'Новая проблема / улучшение'):(old?'Изменить задачу':'Новая задача'),body:
-  '<label>Название</label><input name="title" maxlength="'+(technical?160-U_BACKLOG_PREFIX.length:160)+'" required value="'+esc(technical&&old?uTaskDisplay(t):t.title)+'">'+
-  '<div class="grid2"><div><label>Раздел</label>'+(technical?'<input value="Проблемы и улучшения" readonly><input type="hidden" name="group" value="life">':'<select name="group">'+uGroupOpts(t.group)+'</select>')+'</div><div><label>Статус</label><select name="status">'+uOpts(U_STATUS,t.status)+'</select></div></div>'+
-  '<label>Ближайший шаг / контекст</label><textarea name="next" maxlength="1000" placeholder="'+(technical?'Что не работает или что нужно улучшить?':'Что именно нужно сделать?')+'">'+esc(t.next)+'</textarea>'+
+ openModal({title:technical?(old?'Изменить проблему / улучшение':'Новая проблема / улучшение'):rocket?(old?'Изменить турнир':'Новый турнир 1×1 / 2×2'):(old?'Изменить задачу':'Новая задача'),body:
+  '<label>Название</label><input name="title" maxlength="'+(technical?160-U_BACKLOG_PREFIX.length:rocket?160-U_ROCKET_PREFIX.length:160)+'" required value="'+esc((technical||rocket)&&old?uTaskDisplay(t):t.title)+'">'+
+  '<div class="grid2"><div><label>Раздел</label>'+(technical||rocket?'<input value="'+(rocket?'Rocket League':'Проблемы и улучшения')+'" readonly><input type="hidden" name="group" value="life">':'<select name="group">'+uGroupOpts(t.group)+'</select>')+'</div><div><label>Статус</label><select name="status">'+uOpts(U_STATUS,t.status)+'</select></div></div>'+
+  '<label>Ближайший шаг / контекст</label><textarea name="next" maxlength="1000" placeholder="'+(technical?'Что не работает или что нужно улучшить?':rocket?'Время МСК, организатор, правила и регистрация':'Что именно нужно сделать?')+'">'+esc(t.next)+'</textarea>'+
   '<div class="grid2"><div><label>Срок (необязательно)</label><input name="due" type="date" value="'+esc(t.due)+'"></div><div><label>Приоритет</label><select name="priority">'+uOpts(U_PRI,t.priority)+'</select></div></div>'+
   (old&&!technical?'<button class="btn danger sm" type="button" style="margin-top:16px" onclick="uDelete(\''+old.id+'\')">Удалить задачу</button>':'')+
   (technical?'<p class="muted small">После исправления отметь задачу готовой. Она останется в истории.</p>':''),
   onSubmit:d=>{
    if(session!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()||old&&!uTasks().includes(old)){toast('Профиль или задача изменились. Открой заново.','err');return false}
-   const title=technical?uBacklogTitle(d.title):String(d.title||'').trim().slice(0,160);
+   const title=technical?uBacklogTitle(d.title):rocket?uRocketTitle(d.title):String(d.title||'').trim().slice(0,160);
    if(!title){toast('Укажи название','err');return false}
    if(!Object.hasOwn(U_PRI,d.priority)||!Object.hasOwn(U_STATUS,d.status)||typeof d.next!=='string'||typeof d.due!=='string'||d.due&&!/^\d{4}-\d{2}-\d{2}$/.test(d.due))return false;
-   const dest=technical||title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()?'life':uMod(d.group).id;
+   const dest=technical||rocket||title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()||title.startsWith(U_ROCKET_PREFIX)&&title.slice(U_ROCKET_PREFIX.length).trim()?'life':uMod(d.group).id;
    if(old){Object.assign(old,{title,next:d.next.trim().slice(0,1000),group:dest,priority:d.priority,due:d.due,status:d.status,updatedAt:new Date().toISOString()});saveState();uRenderControl();toast('Изменено · проверь статус')}
    else {if($('#panel-today').classList.contains('active'))view=vInitial();uAdd(title,dest,d.next,d.due,d.priority,d.status)}
   }});
@@ -1057,7 +1092,7 @@ function uClearExamples(){
  state.lifeTasks=uTasks().filter(t=>!t.demo);uSelected=null;saveState();uRenderControl();toast('Примеры убраны')
 }
 function uGroupView(group){
- const m=uMod(group),arr=uSort(uTasks().filter(x=>x.group===group&&(group!=='life'||!uIsBacklog(x)))), filter=uFilter[group]||'all',
+ const m=uMod(group),arr=uSort(uTasks().filter(x=>x.group===group&&(group!=='life'||!uIsBacklog(x)&&!uIsRocket(x)))), filter=uFilter[group]||'all',
  visible=arr.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
  return '<div class="card"><div class="section-label"><h2>Задачи</h2><button class="btn ghost sm" onclick="uEdit(null,\''+group+'\')">+ Добавить</button></div>'+
  '<div class="task-tools"><span class="muted small">'+arr.filter(t=>t.status!=='done').length+' открыто · '+arr.filter(t=>t.status==='done').length+' готово</span>'+
@@ -1226,6 +1261,7 @@ function uRenderControl(){
  const m=uMod(g);$('#panel-'+g).innerHTML=uPageHead(m.name,m.hint,'<button class="btn primary" onclick="uEdit(null,\''+g+'\')">+ Новая задача</button>')+uGroupView(g)+(g==='legal'?uLegalView():'');
  }
  $('#panel-backlog').innerHTML=uBacklogView();
+ $('#panel-rocket').innerHTML=uRocketView();
  $('#finance-tasks').innerHTML=uPageHead('Финансы','Облачный учёт и задачи.')+uGroupView('finance')+
  '<div class="data-tools" style="margin-bottom:20px"><button class="btn ghost" onclick="uGo(\'debts\')">Реестр долгов →</button><button class="btn ghost" onclick="uGo(\'income\')">Доход и бюджет →</button></div>';
  $('#standup-tasks').innerHTML=uPageHead('Стендап','Материал, выступления и следующие шаги.')+uGroupView('standup');
@@ -4022,7 +4058,7 @@ function ico(name,size=18){
 const mark='<svg class="umark" width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M5 6v13a13 13 0 0 0 26 0V6M13.5 6v13a4.5 4.5 0 0 0 9 0V6" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/></svg>';
 const menuSections=[
  ['', [['today','LayoutDashboard','Сегодня'],['calendar','CalendarDays','Календарь'],['notes','NotebookPen','Заметки'],['docs','FileText','Документы']]],
- ['Направления',[['legal','Scale','Юристы'],['finance','Wallet','Финансы'],['work','BriefcaseBusiness','Заработок'],['standup','MicVocal','Стендап'],['life','Heart','Личное']]],
+ ['Направления',[['legal','Scale','Юристы'],['finance','Wallet','Финансы'],['work','BriefcaseBusiness','Заработок'],['standup','MicVocal','Стендап'],['life','Heart','Личное'],['rocket','Target','Rocket League']]],
  ['Инструменты',[['debts','Landmark','Долги'],['income','Coins','Доход и бюджет'],['screens','Images','Скриншоты'],['backlog','Wrench','Улучшения'],['storage','Database','Хранилище']]]
 ];
 const vInitial=()=>({filter:'active',group:'',day:'',month:uToday().slice(0,7),sort:'date',today:uToday()});
@@ -4054,7 +4090,7 @@ function mountDesk(){
 }
 function newTask(){
  const tab=$('.tab.active')?.dataset.tab;
- uEdit(null,['legal','work','standup','life','finance','backlog'].includes(tab)?tab:tab==='today'&&view.group?view.group:'life');
+ uEdit(null,['legal','work','standup','life','finance','backlog','rocket'].includes(tab)?tab:tab==='today'&&view.group?view.group:'life');
  const field=$('#modalBody input[name=due]');
  if(field&&(tab==='today'&&(view.day||view.filter==='today')||tab==='calendar'&&view.day))field.value=view.day||uToday();
 }
@@ -4091,7 +4127,7 @@ function dueText(t){
  if(t.status!=='done'&&t.due===uPlusDay(1))return 'Завтра';
  return uDue(t);
 }
-function viewGroup(t){return uIsBacklog(t)?'backlog':t.group}
+function viewGroup(t){return uIsBacklog(t)?'backlog':uIsRocket(t)?'rocket':t.group}
 function cat(t){
  const g=viewGroup(t);
  return `<span class="vtag g-${g}">${g==='backlog'?'UMOORA':esc(uTaskGroup(t))}</span>`;
@@ -4160,7 +4196,7 @@ function redrawBoard(scroll=false){
  const filters=[['active','Активные'],['today','Сегодня'],['waiting','Ожидание'],['done','Готово'],['all','Все']];
  const tags=[];
  if(view.day)tags.push(new Date(view.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}));
- if(view.group)tags.push(view.group==='backlog'?'Улучшения':uMod(view.group).name);
+ if(view.group)tags.push(view.group==='backlog'?'Улучшения':view.group==='rocket'?'Rocket League':uMod(view.group).name);
  if(view.filter==='open'&&!view.day)tags.push('В работе');
  if(view.sort!=='date')tags.push(view.sort==='priority'?'По приоритету':'Сначала новые');
  $('#taskCount').textContent=tasks.length;
@@ -4172,7 +4208,7 @@ function redrawBoard(scroll=false){
 }
 function listTools(){
  showOverlay('Настроить список',`<form onsubmit="applyList(event)" class="listForm">
- <label>Направление<select name="group">${uOpts({'':'Все направления',...Object.fromEntries(U_MODULES.map(m=>[m.id,m.name])),backlog:'Улучшения'},view.group)}</select></label>
+ <label>Направление<select name="group">${uOpts({'':'Все направления',...Object.fromEntries(U_MODULES.map(m=>[m.id,m.name])),backlog:'Улучшения',rocket:'Rocket League'},view.group)}</select></label>
  <label>Сортировка<select name="sort">${uOpts({date:'По статусу и сроку',priority:'Сначала важные',recent:'Сначала новые'},view.sort)}</select></label>
  <div class="footerActions"><button type="button" class="btn ghost" onclick="closeOverlay();resetList()">Сбросить</button><button class="btn primary">Применить</button></div></form>`);
 }
@@ -4194,7 +4230,7 @@ function drawCalendar(){
  <div class="calfoot"><button onclick="view.day='';pickDay(uToday())">Сегодня</button><button onclick="view.day='';redrawBoard()">Все сроки</button></div></section>
  <section class="vbox calfacts"><div class="vsection"><h2>${esc(label)} <small>· ${rows.length}</small></h2>
  <button class="btn ghost sm" onclick="newTask()">${ico('Plus',15)} Задача</button></div>
- ${showsForDay()}${rows.length?rows.map(t=>vRow(t)).join(''):'<div class="vempty">На эту дату задач пока нет.</div>'}</section>`;
+ ${showsForDay()}${rows.length?rows.map(t=>vRow(t,uIsRocket(t))).join(''):'<div class="vempty">На эту дату задач пока нет.</div>'}</section>${uRocketScheduleHTML(selected||uToday())}`;
 }
 function miniCal(){
  const start=new Date(view.month+'-01T12:00:00'),d=new Date(start),title=start.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','');
@@ -4216,11 +4252,11 @@ function quickAdd(e){
  const day=view.day||(view.filter==='today'?uToday():'');
  let group=f.elements.group.value;
  if(group==='auto'&&view.group)group=view.group;
- const tech=group==='backlog',name=tech?uBacklogTitle(title):title;
+ const tech=group==='backlog',rocket=group==='rocket',name=tech?uBacklogTitle(title):rocket?uRocketTitle(title):title;
  if(!name||name.length>160)return toast('Проверь длину названия','err');
  if(!uDBGuard())return;
  f.reset();view.group='';view.filter='active';
- if(uAdd(name,tech?'life':group,'',day)){
+ if(uAdd(name,tech||rocket?'life':group,'',day)){
   const target=$('#vboard input[name=title]');target.focus({preventScroll:true});
  }
 }
@@ -4292,6 +4328,7 @@ function uSearchRows(s,income=[]){
   rows.push({tab,kind,title:label,detail,id:typeof id==='string'?id:''});
  };
  for(const [,items] of menuSections)for(const [tab,,label] of items)add(tab,'Раздел',label,[]);
+ for(const r of uRocketSlots(uToday()))add('rocket','Турнир 2×2','Rocket League · '+r.time+' МСК',[r.region,r.verified?'Официальный автотурнир':'Требуется проверка',r.day]);
  for(const t of arr(s.lifeTasks))if(t&&!t.demo&&typeof t.title==='string')add(viewGroup(t),'Задача',uTaskDisplay(t),[uTaskGroup(t),t.next,U_STATUS[t.status],t.due],t.id);
  for(const n of arr(s.notes))if(n&&!uLegalReserved(n)&&!uDocRows([n]).length)add('notes','Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
  for(const n of uLegalRows(s.notes).rows)add('legal',n.legalRecord.kind==='evidence'?'Доказательство':'Событие досье',n.title,[n.text,n.legalRecord.source,n.date,U_LEGAL_STATUS[n.legalRecord.status]],n.id);

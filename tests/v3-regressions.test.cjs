@@ -10,7 +10,7 @@ for(const filename of ['index.html','umoora-v2-cloud.html']){
   assert.equal(exec(ctx,'uToday()'),'2026-12-30');assert.equal(exec(ctx,'uPlusDay(3)'),'2027-01-02');assert.equal(exec(ctx,'uPlusDay(-1)'),'2026-12-29');
  });
  test(filename+' focus ranks imminent dates then high priority, excludes waiting/done/demo',()=>{
-  const ctx=vm.createContext({uToday:()=> '2026-12-29',uPlusDay:n=>'2027-01-01'});
+  const ctx=vm.createContext({uToday:()=> '2026-12-29',uPlusDay:n=>'2027-01-01',uIsRocket:()=>false});
   exec(ctx,part('function uSort(rows)','function uDue(t)'));
   const task=(id,due,priority='normal',status='open',demo=false)=>({id,due,priority,status,demo});
   ctx.rows=[task('far','2027-02-01'),task('priority','','urgent'),task('waiting','2026-12-28','urgent','waiting'),task('done','2026-12-28','urgent','done'),task('demo','2026-12-28','urgent','open',true)];
