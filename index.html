@@ -275,6 +275,17 @@ input,textarea,select{background:var(--surface);border-color:var(--border);color
 @media(min-width:801px){.tab[data-tab="backlog"]{white-space:normal;line-height:1.2}.tab[data-tab="backlog"] .nav-ico{flex-shrink:0}}
 #cloudRefresh.has-update{border-color:var(--p4);color:var(--p4);font-weight:700}
 .event-links,.event-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px}.event-actions{flex-shrink:0;justify-content:flex-end;max-width:45%}.event-links a{white-space:normal;overflow-wrap:anywhere}.cal-body{min-width:0}
+
+.work-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.work-box{margin:0;min-width:0;display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere}
+.work-box h2{font-size:17px;margin:0 0 4px;line-height:1.3}
+.work-box p{font-size:12px;line-height:1.45;margin:0;color:var(--muted)}
+.work-box .work-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto}
+.work-box[aria-current="true"]{border-color:var(--purple)}
+.work-count{font-size:12px;font-weight:650;color:var(--muted)}
+.work-progress{height:5px;border-radius:4px;background:var(--border);overflow:hidden}
+.work-progress i{height:100%;display:block;background:var(--good);border-radius:4px}
+@media(max-width:550px){.work-grid{grid-template-columns:minmax(0,1fr);gap:10px}.work-box{gap:9px}}
 </style>
 <style>
 /* Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
@@ -919,7 +930,7 @@ return {clone,eq,task,pack,unpack,activeMap,changes,validateWrites,newRecord,Con
 const U_MODULES = [
   {id:'legal',name:'Юристы',icon:'§',tab:'legal',skill:'umoora-legal',hint:'Сроки, документы и спор с компанией.'},
   {id:'finance',name:'Финансы',icon:'₽',tab:'finance',skill:'umoora-finance',hint:'Долги, платежи, бюджет.'},
-  {id:'work',name:'Заработок',icon:'↗',tab:'work',skill:'umoora-income',hint:'Гипотезы, портфолио, поиск заказов.'},
+  {id:'work',name:'Работа',icon:'↗',tab:'work',skill:'umoora-income',hint:'Нейросети, монтаж, портфолио и поиск заказов.'},
   {id:'standup',name:'Стендап',icon:'♪',tab:'standup',skill:'umoora-standup',hint:'Материал, подготовка и выступления.'},
   {id:'life',name:'Личное',icon:'◉',tab:'life',skill:'jarvis',hint:'Личные дела и любые новые проблемы.'}
 ];
@@ -1064,7 +1075,7 @@ function uCapture(e,group='auto'){
  if(title)uAdd(title,g);
 }
 function uToggle(id){toggleTask(id)}
-function uEdit(id=null,group='life'){
+function uEdit(id=null,group='life',workKind=''){
  if(!uDBGuard())return;
  const old=id?uTasks().find(x=>x.id===id):null;
  if(id&&!old)return;
@@ -1072,8 +1083,9 @@ function uEdit(id=null,group='life'){
  const rocket=old?uIsRocket(old):group==='rocket';
  const army=old?uIsArmy(old):group==='army';
  const t=old||{title:'',next:'',group:technical||rocket||army?'life':group,priority:'normal',due:'',status:'open'};
+  const workCategory=!old&&group==='work'?U_WORK_KINDS.find(k=>k.id===workKind):null;
  const session=uDBSession,profile=uDBProfile,epoch=uDBEpoch;
- openModal({title:technical?(old?'Изменить проблему / улучшение':'Новая проблема / улучшение'):rocket?(old?'Изменить турнир':'Новый турнир 1×1 / 2×2'):(old?'Изменить задачу':'Новая задача'),body:
+ openModal({title:technical?(old?'Изменить проблему / улучшение':'Новая проблема / улучшение'):rocket?(old?'Изменить турнир':'Новый турнир 1×1 / 2×2'):(old?'Изменить задачу':workCategory?'Новая задача · '+workCategory.name:'Новая задача'),body:
   '<label>Название</label><input name="title" maxlength="'+(technical?160-U_BACKLOG_PREFIX.length:rocket?160-U_ROCKET_PREFIX.length:army?160-U_ARMY_PREFIX.length:160)+'" required value="'+esc((technical||rocket||army)&&old?uTaskDisplay(t):t.title)+'">'+
   '<div class="grid2"><div><label>Раздел</label>'+(technical||rocket||army?'<input value="'+(rocket?'Rocket League':army?'Армия':'Проблемы и улучшения')+'" readonly><input type="hidden" name="group" value="life">':'<select name="group">'+uGroupOpts(t.group)+'</select>')+'</div><div><label>Статус</label><select name="status">'+uOpts(U_STATUS,t.status)+'</select></div></div>'+
   '<label>Ближайший шаг / контекст</label><textarea name="next" maxlength="1000" placeholder="'+(technical?'Что не работает или что нужно улучшить?':rocket?'Время МСК, организатор, правила и регистрация':'Что именно нужно сделать?')+'">'+esc(t.next)+'</textarea>'+
@@ -1082,7 +1094,7 @@ function uEdit(id=null,group='life'){
   (technical?'<p class="muted small">После исправления отметь задачу готовой. Она останется в истории.</p>':''),
   onSubmit:d=>{
    if(session!==uDBSession||profile!==uDBProfile||epoch!==uDBEpoch||!uDBGuard()||old&&!uTasks().includes(old)){toast('Профиль или задача изменились. Открой заново.','err');return false}
-   const title=technical?uBacklogTitle(d.title):rocket?uRocketTitle(d.title):army?uArmyTitle(d.title):String(d.title||'').trim().slice(0,160);
+   const title=technical?uBacklogTitle(d.title):rocket?uRocketTitle(d.title):army?uArmyTitle(d.title):uWorkTitle(d.title,workCategory?.id,d.group);
    if(!title){toast('Укажи название','err');return false}
    if(!Object.hasOwn(U_PRI,d.priority)||!Object.hasOwn(U_STATUS,d.status)||typeof d.next!=='string'||typeof d.due!=='string'||d.due&&!/^\d{4}-\d{2}-\d{2}$/.test(d.due))return false;
    const dest=technical||rocket||title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()||title.startsWith(U_ROCKET_PREFIX)&&title.slice(U_ROCKET_PREFIX.length).trim()||army||title.startsWith(U_ARMY_PREFIX)&&title.slice(U_ARMY_PREFIX.length).trim()?'life':uMod(d.group).id;
@@ -1134,6 +1146,60 @@ function uClearExamples(){
  if(!confirm('Удалить только демонстрационные задачи? Твои записи останутся.'))return;
  state.lifeTasks=uTasks().filter(t=>!t.demo);uSelected=null;saveState();uRenderControl();toast('Примеры убраны')
 }
+
+const U_WORK_KINDS=[
+ {id:'ai',name:'Нейросети',prefix:'[НЕЙРО] ',hint:'Изучение инструментов, генерация видео и изображений.'},
+ {id:'edit',name:'Монтаж',prefix:'[МОНТАЖ] ',hint:'Сценарии, кадры, звук, субтитры, готовые ролики.'},
+ {id:'portfolio',name:'Портфолио',prefix:'[ПОРТФОЛИО] ',hint:'Демонстрационные работы и примеры результата.'},
+ {id:'orders',name:'Поиск заказов',prefix:'[ЗАКАЗ] ',hint:'Гипотезы, потенциальные клиенты, брифы и отклики.'}
+];
+function uWorkKind(t){
+ if(!t||t.group!=='work')return 'other';
+ const title=String(t.title||'');
+ const exact=U_WORK_KINDS.find(k=>title.startsWith(k.prefix));
+ if(exact)return exact.id;
+ // Preserve pre-existing untagged tasks and make them accessible in All.
+ if(/портфолио|демонстрационн|кейс/i.test(title))return 'portfolio';
+ if(/заказ|клиент|отклик|предложени/i.test(title))return 'orders';
+ if(/нейро|генераци|\bai\b/i.test(title))return 'ai';
+ if(/монтаж|смонтир|видеоредак|субтитр|ролик/i.test(title))return 'edit';
+ return 'other';
+}
+function uWorkTitle(title,kind,group){
+ const plain=String(title||'').trim();
+ const k=group==='work'?U_WORK_KINDS.find(x=>x.id===kind):null;
+ if(!k)return plain.slice(0,160);
+ const prefix=U_WORK_KINDS.find(x=>plain.startsWith(x.prefix)||plain===x.prefix.trim());
+ if(prefix)return plain.slice(prefix.prefix.trim().length).trim()?plain.slice(0,160):'';
+ return plain?k.prefix+plain.slice(0,160-k.prefix.length):'';
+}
+function uWorkSelect(kind){
+ uFilter.workKind=U_WORK_KINDS.some(k=>k.id===kind)||kind==='other'?kind:'all';
+ uRenderControl();
+}
+function uWorkCreate(kind){
+ if(!uDBGuard())return;
+ uWorkSelect(kind);uEdit(null,'work',kind);
+}
+function uWorkView(){
+ const rows=uSort(uTasks().filter(t=>t.group==='work'));
+ const kind=uFilter.workKind||'all',status=uFilter.work||'all';
+ const visible=rows.filter(t=>(kind==='all'||uWorkKind(t)===kind)&&(status==='all'||(status==='active'?t.status!=='done':t.status===status)));
+ const cards=U_WORK_KINDS.map(k=>{
+  const own=rows.filter(t=>uWorkKind(t)===k.id),done=own.filter(t=>t.status==='done').length;
+  return '<div class="card work-box" aria-current="'+(kind===k.id)+'"><div><h2>'+esc(k.name)+'</h2><p>'+esc(k.hint)+'</p></div>'+
+  '<div class="work-count">'+(own.length-done)+' открыто · '+done+' готово</div><div class="work-progress" role="progressbar" aria-label="'+esc(k.name)+' — выполнение задач" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+(own.length?Math.round(done/own.length*100):0)+'"><i style="width:'+(own.length?Math.round(done/own.length*100):0)+'%"></i></div>'+
+  '<div class="work-actions"><button class="btn ghost sm" onclick="uWorkSelect(\''+k.id+'\')" aria-pressed="'+(kind===k.id)+'">Задачи</button><button class="btn ghost sm" onclick="uWorkCreate(\''+k.id+'\')">+ Добавить</button></div></div>';
+ }).join('');
+ const kindOpts={all:'Все направления',...Object.fromEntries(U_WORK_KINDS.map(k=>[k.id,k.name])),other:'Прочее'};
+ return uPageHead('Работа','План развития и заработка · без обязательных расходов.')+
+ '<div class="work-grid">'+cards+'</div>'+
+ '<div class="card"><div class="section-label"><h2>Задачи по работе</h2><button class="btn ghost sm" onclick="uWorkCreate(uFilter.workKind||\'all\')">+ Добавить</button></div>'+
+ '<div class="task-tools"><select aria-label="Направление работы" onchange="uWorkSelect(this.value)">'+uOpts(kindOpts,kind)+'</select>'+
+ '<select aria-label="Статус рабочих задач" onchange="uFilter.work=this.value;uRenderControl()">'+uOpts({all:'Все статусы',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},status)+'</select></div>'+
+ (visible.length?visible.map(uTaskHTML).join(''):'<div class="empty">'+(rows.length?'В этом фильтре нет задач.':'Добавь первую задачу. Прогресс появится после выполнения.')+'</div>')+'</div>';
+}
+
 function uGroupView(group){
  const m=uMod(group),arr=uSort(uTasks().filter(x=>x.group===group&&(group!=='life'||!uIsBacklog(x)&&!uIsRocket(x)&&!uIsArmy(x)))), filter=uFilter[group]||'all',
  visible=arr.filter(t=>filter==='all'||(filter==='active'?t.status!=='done':t.status===filter));
@@ -1300,9 +1366,10 @@ function uRenderControl(){
  const sorted=uSort(uTasks()),active=sorted.filter(t=>t.status!=='done'),focus=uFocus(sorted),done=sorted.filter(t=>t.status==='done').length,soon=active.filter(t=>t.due&&t.due<=uPlusDay(3)).length;
  const todayLabel=uDateLabel();
  drawDesk(sorted,active,focus,done);
- for(const g of ['legal','work','life']){
+ for(const g of ['legal','life']){
  const m=uMod(g);$('#panel-'+g).innerHTML=uPageHead(m.name,m.hint,'<button class="btn primary" onclick="uEdit(null,\''+g+'\')">+ Новая задача</button>')+uGroupView(g)+(g==='legal'?uLegalView():'');
  }
+ $('#panel-work').innerHTML=uWorkView();
  $('#panel-backlog').innerHTML=uBacklogView();
  $('#panel-rocket').innerHTML=uRocketView();
  $('#panel-army').innerHTML=uArmyView();
@@ -4237,7 +4304,7 @@ function ico(name,size=18){
 const mark='<svg class="umark" width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M5 6v13a13 13 0 0 0 26 0V6M13.5 6v13a4.5 4.5 0 0 0 9 0V6" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/></svg>';
 const menuSections=[
  ['', [['today','LayoutDashboard','Сегодня'],['calendar','CalendarDays','Календарь'],['notes','NotebookPen','Заметки'],['docs','FileText','Документы']]],
- ['Направления',[['legal','Scale','Юристы'],['finance','Wallet','Финансы'],['work','BriefcaseBusiness','Заработок'],['standup','MicVocal','Стендап'],['life','Heart','Личное'],['army','Landmark','Армия'],['rocket','Target','Rocket League']]],
+ ['Направления',[['legal','Scale','Юристы'],['finance','Wallet','Финансы'],['work','BriefcaseBusiness','Работа'],['standup','MicVocal','Стендап'],['life','Heart','Личное'],['army','Landmark','Армия'],['rocket','Target','Rocket League']]],
  ['Инструменты',[['debts','Landmark','Долги'],['income','Coins','Доход и бюджет'],['screens','Images','Скриншоты'],['backlog','Wrench','Улучшения'],['storage','Database','Хранилище']]]
 ];
 const vInitial=()=>({filter:'active',group:'',day:'',month:uToday().slice(0,7),sort:'date',today:uToday()});
