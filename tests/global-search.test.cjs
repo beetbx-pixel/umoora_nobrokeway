@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');
 const script=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const part=(a,b)=>{const i=script.indexOf(a),j=script.indexOf(b,i+a.length);assert.ok(i>=0&&j>i);return script.slice(i,j)};
-const context=()=>{const c=vm.createContext({URL});vm.runInContext(
+const context=()=>{const c=vm.createContext({URL});vm.runInContext(part('/* SAVES_MODULE_START */','/* SAVES_MODULE_END */')+'\n'+
  part('const U_MODULES =','function uMakeId')+'\n'+part('const U_BACKLOG_PREFIX=','function uBacklogTitle')+'\n'+part('const U_LEGAL_KINDS=','function uLegalHTML')+'\n'+part('const menuSections=[','const vInitial=')+'\n'+part('function viewGroup(t)','function cat(t)')+'\n'+part('function uDriveLink(value)','function uDocAnchor')+'\n'+part('function categoryLabel(cat)','/* ============================================================')+'\n'+part('function uIncomeRub','function uIncomeRender')+'\n'+part('const U_SEARCH_EN=','function uSearchOwn(t)'),c);return c};
 const run=(c,s)=>vm.runInContext(s,c);
 test('Russian/English layout, case, ё and middle two letters',()=>{

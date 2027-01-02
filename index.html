@@ -735,6 +735,26 @@ input,textarea,select{font-size:16px}
 </style>
 <style>.legacy-link{display:inline-block;margin-top:14px;padding:8px 0;font-size:13px;font-weight:620;text-underline-offset:3px}</style>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGNsYXNzPSJ1bWFyayIgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiB2aWV3Qm94PSIwIDAgMzYgMzYiIGZpbGw9Im5vbmUiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBkPSJNNSA2djEzYTEzIDEzIDAgMCAwIDI2IDBWNk0xMy41IDZ2MTNhNC41IDQuNSAwIDAgMCA5IDBWNiIgc3Ryb2tlPSIjYTVkZjcwIiBzdHJva2Utd2lkdGg9IjUuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+">
+<style>
+.saves-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.saves-card{min-width:0;margin:0;overflow-wrap:anywhere;align-self:start}
+.saves-card h3{margin:.5rem 0;font-size:1.04rem;line-height:1.35}
+.saves-card p{white-space:pre-wrap;margin:.55rem 0}
+.saves-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:.6rem 0}
+.saves-actions a{text-decoration:none;display:inline-flex;align-items:center}
+.saves-actions [aria-pressed=true]{border-color:var(--p1);color:var(--p1)}
+.saves-note{border-left:3px solid var(--p1);padding-left:12px}
+.saves-top{margin-bottom:12px}
+.saves-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.saves-controls input,.saves-controls select{width:100%;min-width:0;margin:0}
+.saves-import{position:relative;cursor:pointer;overflow:hidden}
+.saves-import input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.saves-import:focus-within{outline:2px solid var(--p1);outline-offset:2px}
+.saves-card details{margin-top:8px}
+.saves-card summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+.saves-card .saves-caption{max-height:300px;overflow:auto}
+@media(max-width:700px){.saves-grid,.saves-controls{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
 
@@ -747,6 +767,7 @@ input,textarea,select{font-size:16px}
  <section class="panel" id="panel-legal"></section>
  <section class="panel" id="panel-finance"><div id="finance-tasks"></div><div id="panel-overview"></div></section>
  <section class="panel" id="panel-work"></section>
+ <section class="panel" id="panel-saves"></section>
  <section class="panel" id="panel-standup"><div id="standup-tasks"></div><div id="legacy-standup"></div></section>
  <section class="panel" id="panel-life"></section>
 <section class="panel" id="panel-rocket"></section>
@@ -779,6 +800,233 @@ input,textarea,select{font-size:16px}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
+/* SAVES_MODULE_START */
+/* UMOORA Сохры. Generic code; personal archive is imported after authentication.
+   Storage uses ordinary, reserved notes within the existing versioned private notes
+   document. No new public assets, database rules, or public data are required. */
+const U_SAVES_ID='n_saves_catalog_v1', U_SAVES_MARK_ID='n_saves_marks_v1';
+const U_SAVES_FORMAT='umoora-saves-v1';
+const U_SAVES_AVAIL=['Открывается','Требуется вход / возраст','Не загрузилось','Публикация недоступна','Страница открылась, видео не загрузилось','Архив / разбор Codex'];
+const U_SAVES_PAGE=24;
+let uSavesView={mode:'movies',q:'',folder:'all',availability:'all',filter:'all',page:0,focus:''};
+let uSavesCache=null;
+function uSavesReserved(n){return !!n&&[U_SAVES_ID,U_SAVES_MARK_ID].includes(n.id)}
+function uSavesReset(){uSavesView={mode:'movies',q:'',folder:'all',availability:'all',filter:'all',page:0,focus:''};uSavesCache=null;const p=document.getElementById('panel-saves');if(p)p.replaceChildren()}
+function uSavesEmpty(){return {format:U_SAVES_FORMAT,reels:[],movies:[],marks:{}}}
+const uSavesPlain=v=>!!v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
+function uSavesString(v,max,required=false){
+ if(typeof v!=='string'||v.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v)||required&&!v.trim())throw Error('Некорректный текст в архиве.');
+ return v;
+}
+function uSavesURL(v,reel=false){
+ const s=uSavesString(v,1500,true);let u;
+ try{u=new URL(s)}catch{throw Error('Некорректная ссылка.')}
+ if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('Допустимы только обычные HTTPS-ссылки.');
+ if(reel&&(!['www.instagram.com','instagram.com'].includes(u.hostname)||!/^\/reel\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)))throw Error('Некорректная ссылка Reel.');
+ return s;
+}
+function uSavesId(v,prefix){
+ if(typeof v!=='string'||!new RegExp('^'+prefix+'_[A-Za-z0-9_-]{1,100}$').test(v))throw Error('Неверный ID.');
+ return v;
+}
+function uSavesValidate(raw){
+ if(!uSavesPlain(raw)||raw.format!==U_SAVES_FORMAT||!Array.isArray(raw.reels)||!Array.isArray(raw.movies)||raw.reels.length>1500||raw.movies.length>2500)throw Error('Выбери корректный JSON «Сохры».');
+ const rids=new Set(),mids=new Set(),urls=new Set();
+ const reels=raw.reels.map(v=>{
+  if(!uSavesPlain(v))throw Error('Неверная запись Reel.');
+  const id=uSavesId(v.id,'r'),url=uSavesURL(v.url,true);
+  const canonical=new URL(url).pathname.replace(/\/$/,'');
+  if(id!=='r_'+canonical.split('/').pop()||rids.has(id)||urls.has(canonical))throw Error('Повтор или несоответствие ссылки Reel.');
+  rids.add(id);urls.add(canonical);
+  if(!Array.isArray(v.folders)||!v.folders.length||v.folders.length>25||typeof v.work!=='boolean')throw Error('Некорректная подборка.');
+  const folders=v.folders.map(f=>uSavesString(f,150,true));
+  if(!U_SAVES_AVAIL.includes(v.availability))throw Error('Неизвестный статус доступности.');
+  if(!Array.isArray(v.analysis_links)||v.analysis_links.length>30)throw Error('Неверный список ссылок.');
+  return {id,url,author:uSavesString(v.author,200),folders:[...new Set(folders)],work:v.work,caption:uSavesString(v.caption,16000),topic:uSavesString(v.topic,500),analysis_status:uSavesString(v.analysis_status,300),availability:v.availability,analysis_note:uSavesString(v.analysis_note,10000),analysis_scope:uSavesString(v.analysis_scope,2000),review:v.review===true,analysis_links:v.analysis_links.map(l=>{if(!uSavesPlain(l))throw Error('Неверная ссылка.');return {title:uSavesString(l.title,300,true),url:uSavesURL(l.url)}})};
+ });
+ const movies=raw.movies.map(v=>{
+  if(!uSavesPlain(v))throw Error('Неверная карточка фильма.');
+  const id=uSavesId(v.id,'m');if(mids.has(id))throw Error('Повтор ID фильма.');mids.add(id);
+  if(typeof v.year!=='string'||!/^([0-9]{4})?$/.test(v.year)||!['Фильмы','Сериалы','Короткий метр'].includes(v.kind))throw Error('Неверный формат кино.');
+  if(!Array.isArray(v.sources)||v.sources.length>100||!v.sources.length)throw Error('Нет источников фильма.');
+  return {id,title:uSavesString(v.title,400,true),year:v.year,kind:v.kind,sources:v.sources.map(x=>{if(!uSavesPlain(x)||!rids.has(x.reelId))throw Error('Источник отсутствует в архиве.');return {reelId:x.reelId,topic:uSavesString(x.topic,3000)}})};
+ });
+ const marks={};
+ if(raw.marks!==undefined){
+  if(!uSavesPlain(raw.marks)||Object.keys(raw.marks).length>4000)throw Error('Неверные отметки.');
+  for(const [id,m] of Object.entries(raw.marks)){
+   if(!rids.has(id)&&!mids.has(id)||!uSavesPlain(m))throw Error('Неизвестная карточка.');
+   if(!['','want','seen'].includes(m.status||'')||m.star!==undefined&&typeof m.star!=='boolean')throw Error('Неверная отметка.');
+   marks[id]={status:m.status||'',star:m.star===true,note:uSavesString(m.note||'',1500)};
+  }
+ }
+ return {format:U_SAVES_FORMAT,reels,movies,marks};
+}
+function uSavesData(s=state){
+ const n=(Array.isArray(s.notes)?s.notes:[]).filter(uSavesReserved),catalog=n.filter(x=>x.id===U_SAVES_ID),marks=n.filter(x=>x.id===U_SAVES_MARK_ID);
+ if(catalog.length>1||marks.length>1||!catalog.length&&marks.length)throw Error('Повтор или неполный архив «Сохры».');
+ if(!catalog.length)return uSavesEmpty();
+ const catText=catalog[0].text,markText=marks[0]?.text||'{}';
+ if(uSavesCache?.catText===catText&&uSavesCache?.markText===markText)return uSavesCache.data;
+ const raw=JSON.parse(catText);raw.marks=JSON.parse(markText);
+ const data=uSavesValidate(raw);uSavesCache={catText,markText,data};return data;
+}
+function uSavesMerge(old,inc){
+ const r=new Map(old.reels.map(v=>[v.id,v])),m=new Map(old.movies.map(v=>[v.id,v]));
+ let addedR=0,addedM=0;
+ for(const v of inc.reels){if(!r.has(v.id))addedR++;r.set(v.id,v)}
+ for(const v of inc.movies){
+  const prev=m.get(v.id);if(!prev)addedM++;
+  const src=[...(prev?.sources||[]),...v.sources];const ss=new Set();
+  m.set(v.id,{...v,sources:src.filter(x=>{const k=x.reelId+'\n'+x.topic;if(ss.has(k))return false;ss.add(k);return true})});
+ }
+ // Existing user notes/flags always win on re-import.
+ const next=uSavesValidate({format:U_SAVES_FORMAT,reels:[...r.values()],movies:[...m.values()],marks:{...inc.marks,...old.marks}});
+ return {next,addedR,addedM};
+}
+function uSavesReady(){return uDBGuard()&&!uDBPending&&!uDBOther&&!uDBSignBusy&&navigator.onLine}
+function uSavesContext(){return {owner:uDBProfile,session:uDBSession,epoch:uDBEpoch}}
+function uSavesOwn(t){return uDBOwn()&&uDBProfile===t.owner&&uDBSession===t.session&&uDBEpoch===t.epoch&&!uDBBusy}
+function uSavesWrite(data,onlyMarks=false){
+ if(!uSavesReady()){toast('Обнови данные и дождись сохранения; нужна сеть.','err');return false}
+ const validated=uSavesValidate(data),next=state.notes.filter(n=>!uSavesReserved(n));
+ const cat=JSON.stringify({format:U_SAVES_FORMAT,reels:validated.reels,movies:validated.movies}),marks=JSON.stringify(validated.marks);
+ // Backups use the existing restore validator: max text units per note.
+ if(cat.length>290000||marks.length>290000)throw Error('Архив превышает размер одной защищённой записи.');
+ const make=(id,title,text)=>({id,title,text,tags:['Сохры','системная-запись'],date:new Date().toLocaleDateString('ru-RU')});
+ next.push(onlyMarks?state.notes.find(n=>n.id===U_SAVES_ID):make(U_SAVES_ID,'Сохры · системная кинотека (не редактировать)',cat));
+ if(Object.keys(validated.marks).length)next.push(make(U_SAVES_MARK_ID,'Сохры · системные отметки (не редактировать)',marks));
+ const dataBytes=new TextEncoder().encode(JSON.stringify({notes:next})).length;
+ if(dataBytes>600000)throw Error('Превышен безопасный размер записей Firebase. Старые данные не изменены.');
+ // Confirm that standard pack would allow the exact new notes record before mutation.
+ UMOORAStore.validateWrites([{id:'notes',kind:'notes',expected:0,deleted:false,data:{notes:next}}]);
+ state.notes=next;uSavesCache=null;saveState();return true;
+}
+async function uSavesImport(input){
+ const f=input.files?.[0];input.value='';if(!f)return;
+ if(!uSavesReady()){toast('Для импорта обнови данные и подключись к сети.','err');return}
+ if(f.size>1000000){toast('Файл слишком большой.','err');return}
+ const t=uSavesContext();
+ try{
+  const inc=uSavesValidate(JSON.parse(await f.text()));
+  if(!uSavesOwn(t)||!uSavesReady())return;
+  const old=uSavesData(),plan=uSavesMerge(old,inc);
+  const snapshot=JSON.stringify(old);
+  openModal({title:'Импорт в «Сохры»',submitText:'Импортировать',body:
+    '<p>Загружаем в твой текущий приватный профиль Firebase. Публично ничего не размещается.</p>'+
+    '<div class="summary-row"><div class="summary-item"><b>'+inc.movies.length+'</b><span>Названий в файле</span></div><div class="summary-item"><b>'+inc.reels.length+'</b><span>Reels в файле</span></div><div class="summary-item"><b>'+plan.addedM+'</b><span>Новых названий</span></div><div class="summary-item"><b>'+plan.addedR+'</b><span>Новых Reels</span></div></div>'+
+    '<p class="muted small">Существующие отметки и личные заметки не заменяются. Повторный импорт не создаёт дубликаты.</p>',
+    onSubmit:()=>{
+     if(!uSavesOwn(t)||JSON.stringify(uSavesData())!==snapshot){toast('Профиль или архив изменился. Повтори импорт.','err');return false}
+     try{
+      if(UMOORAStore.eq(old,plan.next)){toast('Архив уже импортирован');return}
+      if(!uSavesWrite(plan.next))return false;
+      uSavesView.page=0;uRenderSaves();toast('Импорт подготовлен · проверь статус сохранения');
+     }catch(e){toast(e.message,'err');return false}
+    }});
+ }catch(e){if(uSavesOwn(t))toast('Не импортировано: '+e.message,'err')}
+}
+function uSavesExport(){
+ if(!uDBOwn())return;
+ try{const data=uSavesData();const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='Сохры-'+uToday()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+ catch(e){toast(e.message,'err')}
+}
+function uSavesMark(id,action){
+ try{
+  if(!uSavesReady())return toast('Для отметки обнови данные и подключись к сети.','err');
+  const data=uSavesData(),row=data.reels.find(x=>x.id===id)||data.movies.find(x=>x.id===id);if(!row)return;
+  const mark={status:'',star:false,note:'',...(data.marks[id]||{})};
+  const apply=(m)=>{const next={...data,marks:{...data.marks,[id]:m}};if(!m.status&&!m.star&&!m.note)delete next.marks[id];if(uSavesWrite(next,true)){uRenderSaves();toast('Изменено · проверь статус сохранения')}else return false};
+  if(action==='note'){
+   const t=uSavesContext(),prior=JSON.stringify(mark);
+   return openModal({title:'Личная заметка',body:'<label>Что запомнить</label><textarea rows="5" maxlength="1500" name="note">'+esc(mark.note)+'</textarea>',onSubmit:v=>{
+    if(!uSavesOwn(t)||JSON.stringify({status:'',star:false,note:'',...(uSavesData().marks[id]||{})})!==prior){toast('Карточка изменилась. Открой её заново.','err');return false}
+    try{return apply({...mark,note:uSavesString(v.note||'',1500)})}catch(e){toast(e.message,'err');return false}
+   }});
+  }
+  if(action==='star')mark.star=!mark.star;
+  else if(['want','seen'].includes(action)&&row.id.startsWith('m_'))mark.status=mark.status===action?'':action;
+  else return;
+  apply(mark);
+ }catch(e){toast(e.message,'err')}
+}
+function uSavesMatches(row,q,mark){
+ if(!q.trim())return true;
+ const hay=uSearchNorm([row.title,row.author,row.year,row.kind,row.folders?.join(' '),row.topic,row.caption,row.analysis_note,row.analysis_status,row.availability,mark?.note,row.sources?.map(s=>s.topic).join(' ')].filter(Boolean).join(' '));
+ return uSearchTerms(q).every(options=>options.some(x=>hay.includes(x)));
+}
+function uSavesRows(data,v){
+ const rows=v.mode==='movies'?data.movies:data.reels;
+ return rows.filter(x=>{
+  const m=data.marks[x.id]||{};
+  if(v.focus)return x.id===v.focus;
+  if(v.mode==='work'&&!x.work)return false;
+  if(v.mode!=='movies'&&(v.folder!=='all'&&!x.folders.includes(v.folder)||v.availability!=='all'&&x.availability!==v.availability))return false;
+  if(v.filter==='star'&&!m.star||v.filter==='want'&&m.status!=='want'||v.filter==='seen'&&m.status!=='seen'||v.filter==='unmarked'&&m.status)return false;
+  return uSavesMatches(x,v.q,m);
+ });
+}
+function uSavesSet(key,value){
+ if(!['mode','folder','availability','filter','q','page'].includes(key))return;
+ if(key==='mode')uSavesView={mode:value,q:'',folder:'all',availability:'all',filter:'all',page:0,focus:''};
+ else{uSavesView[key]=value;uSavesView.focus='';if(key!=='page')uSavesView.page=0}
+ if(key==='q'){uSavesList();return}uRenderSaves();
+}
+function uSavesOpen(id,mode='reels'){
+ const safe=typeof id==='string'&&/^[rm]_[A-Za-z0-9_-]+$/.test(id);
+ uSavesView={mode:mode==='work'?'work':id?.startsWith('m_')?'movies':'reels',q:'',folder:'all',availability:'all',filter:'all',page:0,focus:safe?id:''};
+ uGo('saves');
+}
+function uSavesLink(url,label){return '<a class="btn ghost sm" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+' ↗</a>'}
+function uSavesBtn(id,a,label,pressed=false){return '<button type="button" class="btn ghost sm" aria-pressed="'+pressed+'" onclick="uSavesMark(\''+id+'\',\''+a+'\')">'+esc(label)+'</button>'}
+function uSavesCard(x,data,byId){
+ const mark=data.marks[x.id]||{},movie=x.id.startsWith('m_');
+ const title=movie?x.title:x.topic||x.caption.slice(0,100)||'Reel без подписи';
+ const links=movie?x.sources.map(r=>{
+  const src=byId.get(r.reelId);return src?'<p>'+esc(r.topic)+' · @'+esc(src.author)+' '+uSavesLink(src.url,'Reel')+'</p>':'';
+ }).join(''):x.analysis_links.map(l=>uSavesLink(l.url,l.title)).join('');
+ const badge=movie?[x.kind,x.year||'Без года']:[x.availability,x.analysis_status];
+ return '<article class="card saves-card"><small class="muted">'+badge.map(esc).join(' · ')+'</small><h3>'+esc(title)+'</h3>'+
+ (!movie?'<p class="muted small">@'+esc(x.author)+' · '+esc(x.folders.join(', '))+'</p>'+(x.analysis_note?'<p>'+esc(x.analysis_note)+'</p>':'')+'<p class="muted small">'+esc(x.analysis_scope)+'</p>':'')+
+ '<div class="saves-actions">'+(movie?uSavesBtn(x.id,'want','Хочу посмотреть',mark.status==='want')+uSavesBtn(x.id,'seen','Смотрел',mark.status==='seen')+uSavesLink('https://www.kinopoisk.ru/index.php?kp_query='+encodeURIComponent(x.title+' '+x.year),'Кинопоиск'):uSavesLink(x.url,'Открыть Reel'))+uSavesBtn(x.id,'star',mark.star?'★ Избранное':'☆ Избранное',mark.star)+uSavesBtn(x.id,'note',mark.note?'Изменить заметку':'Заметка')+'</div>'+
+ (mark.note?'<p class="saves-note">'+esc(mark.note)+'</p>':'')+
+ '<details><summary>'+(movie?'Источники ('+x.sources.length+')':'Оригинальная подпись и ссылки')+'</summary>'+(!movie?'<p class="saves-caption">'+esc(x.caption||'Нет подписи')+'</p>':'')+links+'</details></article>';
+}
+function uSavesList(){
+ const panel=document.getElementById('saves-list');if(!panel||!uDBOwn())return;
+ try{
+  const d=uSavesData(),rows=uSavesRows(d,uSavesView),p=Math.min(Math.max(0,+uSavesView.page||0),Math.max(0,Math.ceil(rows.length/U_SAVES_PAGE)-1));uSavesView.page=p;
+  const cards=rows.slice(p*U_SAVES_PAGE,(p+1)*U_SAVES_PAGE),byId=new Map(d.reels.map(r=>[r.id,r]));
+  panel.innerHTML='<div class="section-label"><p class="muted small" role="status">Найдено: '+rows.length+'</p>'+(uSavesView.focus?'<button class="btn ghost sm" onclick="uSavesSet(\'mode\',uSavesView.mode)">Показать все</button>':'')+'</div>'+
+   (cards.length?'<div class="saves-grid">'+cards.map(x=>uSavesCard(x,d,byId)).join('')+'</div>':'<div class="card empty">Ничего не найдено.</div>')+
+   (rows.length>U_SAVES_PAGE?'<div class="saves-actions"><button class="btn ghost" '+(p===0?'disabled':'')+' onclick="uSavesSet(\'page\','+(p-1)+')">← Назад</button><span>Страница '+(p+1)+' / '+Math.ceil(rows.length/U_SAVES_PAGE)+'</span><button class="btn ghost" '+((p+1)*U_SAVES_PAGE>=rows.length?'disabled':'')+' onclick="uSavesSet(\'page\','+(p+1)+')">Дальше →</button></div>':'');
+ }catch(e){panel.textContent='Не удалось прочитать «Сохры»: '+e.message}
+}
+function uRenderSaves(){
+ const p=document.getElementById('panel-saves');if(!p)return;if(!uDBOwn()){p.replaceChildren();return}
+ try{
+  const d=uSavesData(),v=uSavesView;
+  const avail=Object.fromEntries([['all','Любая доступность'],...U_SAVES_AVAIL.map(a=>[a,a])]);
+  const folders=Object.fromEntries([['all','Все подборки'],...[...new Set(d.reels.flatMap(x=>x.folders))].map(f=>[f,f])]);
+  const filters=v.mode==='movies'?{all:'Все отметки',star:'Избранное',want:'Хочу посмотреть',seen:'Смотрел',unmarked:'Без отметки'}:{all:'Все Reels',star:'Избранное'};
+  p.innerHTML=uPageHead('Сохры','Личная кинотека, сохранённые Reels и полезное для работы.')+
+  '<div class="card saves-top"><div class="summary-row"><div class="summary-item"><b>'+d.movies.length+'</b><span>Кино</span></div><div class="summary-item"><b>'+d.reels.length+'</b><span>Reels</span></div><div class="summary-item"><b>'+d.reels.filter(x=>x.availability==='Открывается').length+'</b><span>Открываются</span></div></div>'+
+  '<div class="saves-actions"><label class="btn primary saves-import">Импорт JSON<input type="file" accept=".json,application/json" onchange="uSavesImport(this)" aria-label="Импорт Сохры JSON"></label><button class="btn ghost" onclick="uSavesExport()">Экспорт</button><small id="savesCloudStatus" class="muted">'+esc(uDBLabel())+'</small></div>'+
+  '<p class="muted small">Архив и отметки в приватном профиле Firebase. Кадры не равны полной расшифровке речи.</p></div>'+
+  (d.reels.length||d.movies.length?'<div class="card"><div class="saves-actions">'+[['movies','Кинотека'],['reels','Reels'],['work','Для работы']].map(([k,l])=>'<button class="btn ghost" aria-pressed="'+(v.mode===k)+'" onclick="uSavesSet(\'mode\',\''+k+'\')">'+l+'</button>').join('')+'</div><div class="saves-controls"><input type="search" aria-label="Поиск по Сохрам" placeholder="Название, тема, автор, заметка…" value="'+esc(v.q)+'" oninput="uSavesSet(\'q\',this.value)"><select aria-label="Фильтр отметок" onchange="uSavesSet(\'filter\',this.value)">'+uOpts(filters,v.filter)+'</select>'+
+  (v.mode==='movies'?'':'<select aria-label="Подборка" onchange="uSavesSet(\'folder\',this.value)">'+uOpts(folders,v.folder)+'</select><select aria-label="Доступность" onchange="uSavesSet(\'availability\',this.value)">'+uOpts(avail,v.availability)+'</select>')+'</div></div><div id="saves-list"></div>':'<div class="card empty">Загрузи личный JSON-файл «Сохры», чтобы увидеть кино и подборки.</div>');
+  uSavesList();
+ }catch(e){p.innerHTML=uPageHead('Сохры','Не удалось открыть сохранённые данные.')+'<div class="card empty">'+esc(e.message)+' · Ничего не перезаписывается.</div>'}
+}
+function uSavesSearchRows(s,add){
+ try{
+  const d=uSavesData(s);
+  for(const x of d.movies)add('saves','Кино',x.title,[x.year,x.kind,d.marks[x.id]?.note],x.id);
+  for(const x of d.reels)add('saves','Reel',x.topic||x.caption.slice(0,120)||'Reel без подписи',[x.author,x.folders,x.availability,x.caption,x.analysis_note,d.marks[x.id]?.note],x.id);
+ }catch{/* malformed data stays private and cannot disrupt general search */}
+}
+
+/* SAVES_MODULE_END */
 /* UMOORA v2 storage core. No network access by itself. */
 (function(root,factory){const v=factory();if(typeof module==='object'&&module.exports)module.exports=v;else root.UMOORAStore=v})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
@@ -1112,6 +1360,7 @@ function uDelete(id){
 function uGo(tab){
  if(tab==='storage')uRenderDB();
  if(tab==='docs')uRenderDocs();
+ if(tab==='saves')uRenderSaves();
  if(tab==='income'&&uDBOwn()&&!uDBBusy&&!uIncomeJournal.pending)uIncomeLoad(uIncomeContext()?uIncomeJournal.month||uIncomeMonth():uIncomeMonth());
  const b=$$('.tab').find(b=>b.dataset.tab===tab);if(!b)return;
  $$('.tab').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
@@ -1194,6 +1443,7 @@ function uWorkView(){
  const kindOpts={all:'Все направления',...Object.fromEntries(U_WORK_KINDS.map(k=>[k.id,k.name])),other:'Прочее'};
  return uPageHead('Работа','План развития и заработка · без обязательных расходов.')+
  '<div class="work-grid">'+cards+'</div>'+
+ '<div class="card"><div class="section-label"><h2>Сохры для работы</h2><button class="btn ghost sm" onclick="uSavesOpen(null,\'work\')">Нейро, монтаж и заработок →</button></div><p class="muted small">Сохранённые ролики и полезные материалы в личной библиотеке.</p></div>'+
  '<div class="card"><div class="section-label"><h2>Задачи по работе</h2><button class="btn ghost sm" onclick="uWorkCreate(uFilter.workKind||\'all\')">+ Добавить</button></div>'+
  '<div class="task-tools"><select aria-label="Направление работы" onchange="uWorkSelect(this.value)">'+uOpts(kindOpts,kind)+'</select>'+
  '<select aria-label="Статус рабочих задач" onchange="uFilter.work=this.value;uRenderControl()">'+uOpts({all:'Все статусы',active:'Открытые',open:'В работе',waiting:'Ожидание',done:'Готово'},status)+'</select></div>'+
@@ -1488,6 +1738,7 @@ function uDBSwitchConnection(){
 }
 function uDBStatus(){
  const flag=document.getElementById('mode-flag');if(flag){flag.textContent=uDBLabel();flag.dataset.state=uDBError?'err':uDBPending||uDBBusy||uDBOther||!navigator.onLine?'wait':'ok';}
+ const saveBadge=document.getElementById('savesCloudStatus');if(saveBadge)saveBadge.textContent=uDBLabel();
  const refresh=document.getElementById('cloudRefresh');if(refresh){refresh.disabled=!uDBOwn()||uDBBusy||uDBPending>0||uDBSignBusy||!navigator.onLine;refresh.classList.toggle('has-update',uDBOther);}
  const top=document.getElementById('cloudAccount');if(top)top.disabled=uDBSignBusy;uiStatus();
  const p=document.getElementById('panel-storage');if(p?.classList.contains('active'))uRenderDB();
@@ -1522,7 +1773,7 @@ function saveState(){
  })
 }
 function uDBReset(){
- resetDesk();
+ uSavesReset();resetDesk();
  uDBRestoreToken=null;uIncomeReset();uDBEpoch++;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=0;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
  modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';state=uDBBlank();uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
  applyTheme(state.settings.theme,false);renderAll();uGo('today');
@@ -1546,9 +1797,9 @@ async function uDBLoad(uid,refresh=false){
   // No cloud writes on sign-in or refresh. Default values are the baseline.
   sess.view=UMOORAStore.pack(fresh);
   modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';
-  resetDesk();uDBSession=sess;uDBProfile=uid;state=fresh;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=Date.now();uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
+  uSavesReset();resetDesk();uDBSession=sess;uDBProfile=uid;state=fresh;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=Date.now();uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
   uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
-  applyTheme(state.settings.theme||'dark',false);renderAll();
+  applyTheme(state.settings.theme||'dark',false);renderAll();if(document.getElementById('panel-saves').classList.contains('active'))uRenderSaves();
  }catch(e){if(epoch===uDBEpoch){uDBError=uDBLoadError(e);if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
  finally{if(epoch===uDBEpoch){uDBBusy=false;uDBStatus();if(uDBOwn()&&document.getElementById("panel-income")?.classList.contains("active"))uIncomeLoad(uIncomeMonth())}}
 }
@@ -3980,7 +4231,7 @@ function renderNotes(preserveDraft=true){
   // Re-rendering a search/tag filter must not erase a new note. Never carry form data across profiles or refresh epochs.
   const fields=['noteTitle','noteText','noteTags'];
   const draft=preserveDraft&&uDBOwn()&&notesFormOwner===uDBSession&&notesFormEpoch===uDBEpoch?fields.map(id=>$('#'+id)?.value||''):null;
-  const ordinaryNotes = state.notes.filter(n=>n&&typeof n==='object'&&!uLegalReserved(n));
+  const ordinaryNotes = state.notes.filter(n=>n&&typeof n==='object'&&!uLegalReserved(n)&&!uSavesReserved(n));
   const tagsOf=n=>Array.isArray(n.tags)?n.tags.filter(t=>typeof t==='string'):[];
   const allTags = [...new Set(ordinaryNotes.flatMap(tagsOf))];
   const filtered = ordinaryNotes.filter(n=>{
@@ -4237,7 +4488,7 @@ function saveNote(){
 }
 function editNote(id){
   const n = state.notes.find(x=>x.id===id);
-  if(!n||uLegalReserved(n)) return;
+  if(!n||uLegalReserved(n)||uSavesReserved(n)) return;
   openModal({
     title: 'Редактировать',
     body: `
@@ -4254,7 +4505,7 @@ function editNote(id){
 }
 function deleteNote(id){
   if(!uDBGuard())return;
-  if(state.notes.some(x=>x?.id===id&&uLegalReserved(x)))return;
+  if(state.notes.some(x=>x?.id===id&&(uLegalReserved(x)||uSavesReserved(x))))return;
   if(!confirm('Удалить заметку?')) return;
   state.notes = state.notes.filter(x=>x.id!==id);
   saveState(); renderNotes(); toast('Удалено', 'err');
@@ -4304,7 +4555,7 @@ function ico(name,size=18){
 const mark='<svg class="umark" width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M5 6v13a13 13 0 0 0 26 0V6M13.5 6v13a4.5 4.5 0 0 0 9 0V6" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/></svg>';
 const menuSections=[
  ['', [['today','LayoutDashboard','Сегодня'],['calendar','CalendarDays','Календарь'],['notes','NotebookPen','Заметки'],['docs','FileText','Документы']]],
- ['Направления',[['legal','Scale','Юристы'],['finance','Wallet','Финансы'],['work','BriefcaseBusiness','Работа'],['standup','MicVocal','Стендап'],['life','Heart','Личное'],['army','Landmark','Армия'],['rocket','Target','Rocket League']]],
+ ['Направления',[['legal','Scale','Юристы'],['finance','Wallet','Финансы'],['work','BriefcaseBusiness','Работа'],['saves','NotebookPen','Сохры'],['standup','MicVocal','Стендап'],['life','Heart','Личное'],['army','Landmark','Армия'],['rocket','Target','Rocket League']]],
  ['Инструменты',[['debts','Landmark','Долги'],['income','Coins','Доход и бюджет'],['screens','Images','Скриншоты'],['backlog','Wrench','Улучшения'],['storage','Database','Хранилище']]]
 ];
 const vInitial=()=>({filter:'active',group:'',day:'',month:uToday().slice(0,7),sort:'date',today:uToday()});
@@ -4576,7 +4827,7 @@ function uSearchRows(s,income=[]){
  for(const [,items] of menuSections)for(const [tab,,label] of items)add(tab,'Раздел',label,[]);
  for(const r of uRocketSlots(uToday()))add('rocket','Турнир 2×2','Rocket League · '+r.time+' МСК',[r.region,r.verified?'Подтверждён игроком в игре':'Требуется проверка',r.day]);
  for(const t of arr(s.lifeTasks))if(t&&!t.demo&&typeof t.title==='string')add(viewGroup(t),'Задача',uTaskDisplay(t),[uTaskGroup(t),t.next,U_STATUS[t.status],t.due],t.id);
- for(const n of arr(s.notes))if(n&&!uLegalReserved(n)&&!uDocRows([n]).length)add(uIsArmyTemplate(n)?'army':'notes',uIsArmyTemplate(n)?'Шаблон заявления':'Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
+ for(const n of arr(s.notes))if(n&&!uLegalReserved(n)&&!uSavesReserved(n)&&!uDocRows([n]).length)add(uIsArmyTemplate(n)?'army':'notes',uIsArmyTemplate(n)?'Шаблон заявления':'Заметка',n.title||'Без заголовка',[n.text,n.tags,n.date],n.id);
  for(const n of uLegalRows(s.notes).rows)add('legal',n.legalRecord.kind==='evidence'?'Доказательство':'Событие досье',n.title,[n.text,n.legalRecord.source,n.date,U_LEGAL_STATUS[n.legalRecord.status]],n.id);
  for(const d of uDocRows(s.notes))add('docs','Документ',d.title,[d.kind,d.detail]);
  for(const j of arr(s.jokes))if(j)add('standup','Шутка',j.title||'Без заголовка',[j.text,j.tags,j.date],j.id);
@@ -4589,6 +4840,7 @@ function uSearchRows(s,income=[]){
  for(const b of arr(s.budget?.expenses))if(b)add('income','Бюджет',b.name,[b.amount],b.id);
  if(Number.isFinite(s.budget?.monthlyIncome))add('income','Бюджет','Плановый доход',[s.budget.monthlyIncome]);
  for(const r of arr(income))if(r)add('income','Доход',r.title,[r.date,(r.amountMinor/100).toFixed(2),uIncomeRub(r.amountMinor)],r.id);
+ uSavesSearchRows(s,add);
  return rows;
 }
 function uSearchRank(rows,query,limit=80){
@@ -4678,7 +4930,7 @@ function uSearchDetail(t,row,query){
  const label=document.createElement('p');label.className='muted small';label.textContent=row.kind;
  const body=document.createElement('p');body.className='search-detail';body.textContent=row.detail;
  const open=document.createElement('button');open.type='button';open.className='btn primary';open.textContent='Открыть раздел';
- open.addEventListener('click',()=>{if(!uSearchOwn(t))return;uGo(row.tab);if(row.kind==='Доход'&&uIncomeDate(row.detail.split(' · ')[0]))uIncomeLoad(row.detail.slice(0,7))});
+ open.addEventListener('click',()=>{if(!uSearchOwn(t))return;if(row.tab==='saves'&&row.id){uSavesOpen(row.id);return}uGo(row.tab);if(row.kind==='Доход'&&uIncomeDate(row.detail.split(' · ')[0]))uIncomeLoad(row.detail.slice(0,7))});
  const back=document.createElement('button');back.type='button';back.className='btn ghost';back.textContent='К результатам';back.addEventListener('click',()=>{if(uSearchOwn(t))matchesFor(query,false)});
  hits.append(title,label,body,open,back);
 }
