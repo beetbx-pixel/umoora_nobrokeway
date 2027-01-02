@@ -778,6 +778,20 @@ input,textarea,select{font-size:16px}
 
 <div class="toast" id="toast" role="status"></div>
 
+<style id="planner-style">
+.pday{grid-column:1/-1;min-width:0}
+.pcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:18px;margin-top:16px}
+.pcols h3,.psection h3{font-size:15px;margin:0 0 8px}
+.pbar{display:flex;gap:6px;flex-wrap:wrap}
+.pline{display:grid;text-align:left;width:100%;min-height:42px;gap:4px;padding:6px 10px;border:0;border-left:3px solid var(--good);background:transparent;color:inherit;font:inherit;font-size:13px;overflow-wrap:anywhere;margin:6px 0}
+.pline.g-standup{border-color:#ba89ee}.pline.g-work{border-color:#579cee}.pline.g-finance,.pline.g-legal{border-color:#ef9950}
+.pline:disabled{opacity:1}.pline:enabled:hover{background:#8899991a;cursor:pointer}
+.pline small,.pday small{color:var(--muted);font-size:12px}
+.psection,.pfields{margin:12px 0;overflow-wrap:anywhere}
+.pfields summary,.psection summary,.pday summary{cursor:pointer;padding:6px 0;font-size:13px}
+@media(max-width:600px){.pcols{grid-template-columns:1fr;gap:10px}.pbar button{flex:1 1 44%}}
+</style>
+<script src="planner.js"></script>
 <script>
 /* UMOORA v2 storage core. No network access by itself. */
 (function(root,factory){const v=factory();if(typeof module==='object'&&module.exports)module.exports=v;else root.UMOORAStore=v})(typeof globalThis!=='undefined'?globalThis:this,function(){
@@ -792,7 +806,11 @@ function task(t){
  if(!t||!safeId(t.id)||!groups.includes(t.group)||typeof t.title!=='string'||!t.title.trim()||t.title.length>160||
  typeof t.next!=='string'||t.next.length>1000||!priorities.includes(t.priority)||!statuses.includes(t.status)||!validDate(t.due)||typeof t.demo!=='boolean')throw Error('Некорректная задача.');
  const stamp=v=>typeof v==='string'&&v.length<=64?v:'';
- return {id:t.id,group:t.group,title:t.title.trim(),next:t.next,priority:t.priority,due:t.due,status:t.status,demo:t.demo,createdAt:stamp(t.createdAt),updatedAt:stamp(t.updatedAt)};
+ const extra={};
+ if(t.after){if(!safeId(t.after)||t.after===t.id)throw Error('Неверная зависимость');extra.after=t.after}
+ if(t.slot){if(typeof t.slot!=='string'||!/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(t.slot)||!t.due)throw Error('Проверь время');extra.slot=t.slot}
+ if(t.stage){if(!Number.isInteger(t.stage)||t.stage<1||t.stage>7)throw Error('Этап');extra.stage=t.stage}
+ return {...extra,id:t.id,group:t.group,title:t.title.trim(),next:t.next,priority:t.priority,due:t.due,status:t.status,demo:t.demo,createdAt:stamp(t.createdAt),updatedAt:stamp(t.updatedAt)};
 }
 const arr=v=>Array.isArray(v)?v:[];
 function pack(state){
@@ -956,7 +974,7 @@ function uDemo(){
   return examples.map((a,i)=>({id:'demo_'+i,group:a[0],title:a[1],next:a[2],priority:a[3],due:uPlusDay(a[4]),status:'open',demo:true,createdAt:new Date().toISOString()}));
 }
 function uNormalizeTasks(rows){return (Array.isArray(rows)?rows:[]).filter(t=>t&&typeof t==='object'&&typeof t.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(t.id)&&typeof t.title==='string'&&t.title.trim()).map(t=>({
-  id:t.id,group:uMod(t.group).id,title:t.title.slice(0,160),next:typeof t.next==='string'?t.next.slice(0,1000):'',priority:Object.hasOwn(U_PRI,t.priority)?t.priority:'normal',due:/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')?t.due:'',status:Object.hasOwn(U_STATUS,t.status)?t.status:'open',demo:t.demo===true,createdAt:typeof t.createdAt==='string'?t.createdAt:'',updatedAt:typeof t.updatedAt==='string'?t.updatedAt:''
+  ...(t.after?{after:t.after}:{}),...(t.slot?{slot:t.slot}:{}),...(t.stage?{stage:t.stage}:{}),id:t.id,group:uMod(t.group).id,title:t.title.slice(0,160),next:typeof t.next==='string'?t.next.slice(0,1000):'',priority:Object.hasOwn(U_PRI,t.priority)?t.priority:'normal',due:/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')?t.due:'',status:Object.hasOwn(U_STATUS,t.status)?t.status:'open',demo:t.demo===true,createdAt:typeof t.createdAt==='string'?t.createdAt:'',updatedAt:typeof t.updatedAt==='string'?t.updatedAt:''
 }))}
 function uTasks(){return state.lifeTasks||[]}
 const U_BACKLOG_PREFIX="[UMOORA] ";
@@ -1043,11 +1061,12 @@ function uSort(rows){
   return rows.slice().sort((a,b)=>{
     const sa={open:0,waiting:1,done:2}[a.status],sb={open:0,waiting:1,done:2}[b.status];
     if(sa!==sb)return sa-sb;
-    return (a.due||'9999-12-31').localeCompare(b.due||'9999-12-31') || rank[a.priority]-rank[b.priority] || a.id.localeCompare(b.id)
+    return (a.due||'9999-12-31').localeCompare(b.due||'9999-12-31') || rank[a.priority]-rank[b.priority] || (uIsArmy(a)&&uIsArmy(b)?uArmyOrder(a)-uArmyOrder(b):0) || a.title.localeCompare(b.title,'ru',{numeric:true})
   })
 }
 // Only actionable tasks get the daily focus; imminent deadlines outrank undated work, then priority.
 function uFocus(rows){
+ if(typeof Planner!=="undefined")return Planner.plan(rows)[0];
  const today=uToday(),soon=uPlusDay(3),rank={urgent:0,normal:1,low:2};
  const band=t=>t.due&&t.due<today?0:t.due===today?1:t.due&&t.due<=soon?2:t.priority==='urgent'?3:4;
  return rows.filter(t=>t.status==='open'&&!t.demo&&!uIsRocket(t)).sort((a,b)=>band(a)-band(b)||(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||rank[a.priority]-rank[b.priority]||a.id.localeCompare(b.id))[0];
@@ -1063,10 +1082,10 @@ function uTaskHTML(t){return vRow(t,true)}
 function uGroupOpts(g){return U_MODULES.map(m=>'<option value="'+m.id+'" '+(m.id===g?'selected':'')+'>'+m.name+'</option>').join('')}
 function uOpts(o,v){return Object.entries(o).map(([k,n])=>'<option value="'+k+'" '+(k===v?'selected':'')+'>'+n+'</option>').join('')}
 function uGuess(s){return /юрист|договор|банкрот|претензи|суд|жалоб/i.test(s)?'legal':/долг|кредит|плат[её]ж|расход|бюджет/i.test(s)?'finance':/стендап|шутк|панч|микрофон|выступлен/i.test(s)?'standup':/заработ|заказ|ролик|клиент|монтаж|нейро/i.test(s)?'work':'life'}
-function uAdd(title,group='auto',next='',due='',priority='normal',status='open'){
+function uAdd(title,group='auto',next='',due='',priority='normal',status='open',extra={}){
  if(!uDBGuard())return false;
  title=String(title||'').trim();if(!title)return false;
- state.lifeTasks.push({id:uMakeId(),group:(title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()||title.startsWith(U_ROCKET_PREFIX)&&title.slice(U_ROCKET_PREFIX.length).trim()||title.startsWith(U_ARMY_PREFIX)&&title.slice(U_ARMY_PREFIX.length).trim())?'life':group==='auto'?uGuess(title):uMod(group).id,title:title.slice(0,160),next:String(next||'').slice(0,1000),due:due||'',priority,status,demo:false,createdAt:new Date().toISOString()});
+ state.lifeTasks.push({...extra,id:uMakeId(),group:(title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()||title.startsWith(U_ROCKET_PREFIX)&&title.slice(U_ROCKET_PREFIX.length).trim()||title.startsWith(U_ARMY_PREFIX)&&title.slice(U_ARMY_PREFIX.length).trim())?'life':group==='auto'?uGuess(title):uMod(group).id,title:title.slice(0,160),next:String(next||'').slice(0,1000),due:due||'',priority,status,demo:false,createdAt:new Date().toISOString()});
  saveState();uRenderControl();toast('Задача добавлена');return true;
 }
 function uCapture(e,group='auto'){
@@ -1090,6 +1109,7 @@ function uEdit(id=null,group='life',workKind=''){
   '<div class="grid2"><div><label>Раздел</label>'+(technical||rocket||army?'<input value="'+(rocket?'Rocket League':army?'Армия':'Проблемы и улучшения')+'" readonly><input type="hidden" name="group" value="life">':'<select name="group">'+uGroupOpts(t.group)+'</select>')+'</div><div><label>Статус</label><select name="status">'+uOpts(U_STATUS,t.status)+'</select></div></div>'+
   '<label>Ближайший шаг / контекст</label><textarea name="next" maxlength="1000" placeholder="'+(technical?'Что не работает или что нужно улучшить?':rocket?'Время МСК, организатор, правила и регистрация':'Что именно нужно сделать?')+'">'+esc(t.next)+'</textarea>'+
   '<div class="grid2"><div><label>Срок (необязательно)</label><input name="due" type="date" value="'+esc(t.due)+'"></div><div><label>Приоритет</label><select name="priority">'+uOpts(U_PRI,t.priority)+'</select></div></div>'+
+  (typeof Planner==='undefined'?'':Planner.fields(t))+
   (old&&!technical?'<button class="btn danger sm" type="button" style="margin-top:16px" onclick="uDelete(\''+old.id+'\')">Удалить задачу</button>':'')+
   (technical?'<p class="muted small">После исправления отметь задачу готовой. Она останется в истории.</p>':''),
   onSubmit:d=>{
@@ -1098,13 +1118,16 @@ function uEdit(id=null,group='life',workKind=''){
    if(!title){toast('Укажи название','err');return false}
    if(!Object.hasOwn(U_PRI,d.priority)||!Object.hasOwn(U_STATUS,d.status)||typeof d.next!=='string'||typeof d.due!=='string'||d.due&&!/^\d{4}-\d{2}-\d{2}$/.test(d.due))return false;
    const dest=technical||rocket||title.startsWith(U_BACKLOG_PREFIX)&&title.slice(U_BACKLOG_PREFIX.length).trim()||title.startsWith(U_ROCKET_PREFIX)&&title.slice(U_ROCKET_PREFIX.length).trim()||army||title.startsWith(U_ARMY_PREFIX)&&title.slice(U_ARMY_PREFIX.length).trim()?'life':uMod(d.group).id;
-   if(old){Object.assign(old,{title,next:d.next.trim().slice(0,1000),group:dest,priority:d.priority,due:d.due,status:d.status,updatedAt:new Date().toISOString()});saveState();uRenderControl();toast('Изменено · проверь статус')}
-   else {if($('#panel-today').classList.contains('active'))view=vInitial();uAdd(title,dest,d.next,d.due,d.priority,d.status)}
+   const extra=typeof Planner==='undefined'?{}:Planner.validate(old,d);
+   if(!extra)return false;
+   if(old){Object.assign(old,{...extra,title,next:d.next.trim().slice(0,1000),group:dest,priority:d.priority,due:d.due,status:d.status,updatedAt:new Date().toISOString()});saveState();uRenderControl();toast('Изменено · проверь статус')}
+   else {if($('#panel-today').classList.contains('active'))view=vInitial();uAdd(title,dest,d.next,d.due,d.priority,d.status,extra)}
   }});
 }
 function uDelete(id){
  if(!uDBGuard())return;
  if(uIsBacklog(uTasks().find(t=>t.id===id))){toast('Отметь проблему готовой, чтобы сохранить историю.','err');return}
+ if(uTasks().some(t=>t.after===id))return toast('Сначала убери зависимость в следующей задаче','err');
  if(!confirm('Удалить эту задачу?'))return;
  state.lifeTasks=state.lifeTasks.filter(t=>t.id!==id);if(uSelected===id)uSelected=null;
  saveState();closeModal();uRenderControl();toast('Убрано из списка · проверь статус')
@@ -1117,6 +1140,10 @@ function uGo(tab){
  $$('.tab').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
  $$('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+tab));
  headerNav(tab);
+ if(typeof Planner!=="undefined"){
+  if(tab==='today')uRenderControl();
+  else {renderDirection(tab);renderPage(tab)}
+ }
  window.scrollTo({top:0,behavior:'instant'});
 }
 function uSelect(id){assistantBox(id)}
@@ -1366,16 +1393,21 @@ function uRenderControl(){
  const sorted=uSort(uTasks()),active=sorted.filter(t=>t.status!=='done'),focus=uFocus(sorted),done=sorted.filter(t=>t.status==='done').length,soon=active.filter(t=>t.due&&t.due<=uPlusDay(3)).length;
  const todayLabel=uDateLabel();
  drawDesk(sorted,active,focus,done);
- for(const g of ['legal','life']){
+ const tab=document.body.dataset.place;
+ renderDirection(tab);
+ if(typeof Planner!=='undefined')Planner.section(tab);
+}
+function renderDirection(tab){
+ if(tab==='legal'||tab==='life'){const g=tab;
  const m=uMod(g);$('#panel-'+g).innerHTML=uPageHead(m.name,m.hint,'<button class="btn primary" onclick="uEdit(null,\''+g+'\')">+ Новая задача</button>')+uGroupView(g)+(g==='legal'?uLegalView():'');
  }
- $('#panel-work').innerHTML=uWorkView();
- $('#panel-backlog').innerHTML=uBacklogView();
- $('#panel-rocket').innerHTML=uRocketView();
- $('#panel-army').innerHTML=uArmyView();
- $('#finance-tasks').innerHTML=uPageHead('Финансы','Облачный учёт и задачи.')+uGroupView('finance')+
+ if(tab==='work')$('#panel-work').innerHTML=uWorkView();
+ if(tab==='backlog')$('#panel-backlog').innerHTML=uBacklogView();
+ if(tab==='rocket')$('#panel-rocket').innerHTML=uRocketView();
+ if(tab==='army')$('#panel-army').innerHTML=uArmyView();
+ if(tab==='finance')$('#finance-tasks').innerHTML=uPageHead('Финансы','Облачный учёт и задачи.')+uGroupView('finance')+
  '<div class="data-tools" style="margin-bottom:20px"><button class="btn ghost" onclick="uGo(\'debts\')">Реестр долгов →</button><button class="btn ghost" onclick="uGo(\'income\')">Доход и бюджет →</button></div>';
- $('#standup-tasks').innerHTML=uPageHead('Стендап','Материал, выступления и следующие шаги.')+uGroupView('standup');
+ if(tab==='standup')$('#standup-tasks').innerHTML=uPageHead('Стендап','Материал, выступления и следующие шаги.')+uGroupView('standup');
 
 }
 
@@ -1510,31 +1542,34 @@ function uDBGuard(){if(!uDBOwn()||uDBBusy){toast('Сначала войди в �
 function saveState(){
  if(!uDBOwn()||uDBBusy){uDBStatus();return}
  if(uDBError){uDBStatus();return}
- if(!navigator.onLine){uDBError='Нет сети. Изменения остались только в этой вкладке.';uDBStatus();return}
+ if(typeof Planner!=='undefined')Planner.snapshot(true);
+ if(!navigator.onLine){uDBError='Нет сети. Локальный черновик в этой вкладке.';uDBStatus();return}
  const session=uDBSession;let desired;
  try{desired=UMOORAStore.pack(state);if(state.lifeTasks.some(t=>t.demo))throw Error('Примеры запрещены в облаке.')}catch(e){uDBError=e.message;uDBStatus();return}
  uDBPending++;uDBStatus();
  session.save(desired).then(result=>{
   if(uDBSession!==session||!uDBOwn())return;
+  if(typeof Planner!=='undefined')Planner.snapshot(false,result.records);
   if(result.count){uDBLast=new Date().toLocaleTimeString('ru-RU');uDBChangeCount=result.count;uDBNotify()}
  }).catch(e=>{if(uDBSession===session&&uDBOwn()){uDBError=e.message||'Ошибка Firebase';toast('Не сохранено. Открой «Хранилище».','err')}}).finally(()=>{
   if(uDBSession===session){uDBPending=Math.max(0,uDBPending-1);uDBStatus()}
  })
 }
 function uDBReset(){
+ if(typeof Planner!=="undefined")Planner.reset();
  resetDesk();
  uDBRestoreToken=null;uIncomeReset();uDBEpoch++;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=0;uDBProfile=null;uDBSession=null;uDBPending=0;uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;
  modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';state=uDBBlank();uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
  applyTheme(state.settings.theme,false);renderAll();uGo('today');
 }
-async function uDBLoad(uid,refresh=false){
+async function uDBLoad(uid,refresh=false,latest=null){
  if(!uid||uid!==uDBAuth?.currentUser?.uid||uDBAuth.currentUser.isAnonymous)return;
  if(refresh&&(uDBPending||uDBBusy))return;
  if(refresh&&uDBSession&&uDBError&&!confirm('Несохранённые изменения пропадут после успешной загрузки. Сначала скачай JSON черновика. Продолжить?'))return;
  const epoch=++uDBEpoch;uDBBusy=true;uDBStatus();
  try{
   const sess=new UMOORAStore.Session(uDBDriver,uid);
-  const docs=await sess.load();
+  const docs=latest||await sess.load();if(latest)sess.records=latest;
   if(epoch!==uDBEpoch||uid!==uDBAuth.currentUser?.uid)return;
   // Validate all task records and reject incompatible sections rather than silently overwrite them.
   for(const d of docs){
@@ -1548,13 +1583,14 @@ async function uDBLoad(uid,refresh=false){
   modalOnClose=null;closeModal();document.getElementById('modalBody').innerHTML='';
   resetDesk();uDBSession=sess;uDBProfile=uid;state=fresh;uDBFreshCheck=null;uDBArchiveToken=null;uDBLastCheck=Date.now();uDBError='';uDBOther=false;uDBLast='';uDBChangeCount=0;uDBPending=0;
   uSelected=null;uAssistMode='task';uFilter={};notesQuery='';notesTag='';wizardDebts=[];wizardIndex=0;
+  if(typeof Planner!=='undefined')Planner.snapshot(false,docs);
   applyTheme(state.settings.theme||'dark',false);renderAll();
  }catch(e){if(epoch===uDBEpoch){uDBError=uDBLoadError(e);if(!uDBSession){uDBProfile=null;state=uDBBlank();renderAll()}console.warn('UMOORA: ошибка загрузки',e.code||e.name)}}
  finally{if(epoch===uDBEpoch){uDBBusy=false;uDBStatus();if(uDBOwn()&&document.getElementById("panel-income")?.classList.contains("active"))uIncomeLoad(uIncomeMonth())}}
 }
 function uDBRefresh(){if(uIncomeJournal.pending){toast('Сначала проверь незавершённую запись в «Доход и бюджет»','err');return}const uid=uDBAuth?.currentUser?.uid;if(uid)uDBLoad(uid,true)}
 // A read-only check on returning to the tab detects writes made by Jarvis or another device.
-// Never replace in-memory values here; the user decides when to reload.
+// Only adopt a validated snapshot when no editor, draft or write is active.
 function uDBRevisionChanged(before,after){
  if(before.length!==after.length)return true;
  const previous=new Map(before.map(r=>[r.id,r]));
@@ -1568,7 +1604,9 @@ async function uDBCheckFreshness(){
  try{
   const latest=await session.driver.read(profile);
   if(uDBFreshCheck!==token||uDBSession!==session||uDBProfile!==profile||uDBEpoch!==epoch||!uDBCanCheck())return false;
-  if(uDBRevisionChanged(session.records,latest)){uDBOther=true;uDBStatus();return true}
+  if(uDBRevisionChanged(session.records,latest)){
+   if(typeof Planner!=='undefined'&&Planner.safe()){await uDBLoad(profile,true,latest);return true}
+   uDBOther=true;uDBStatus();return true}
  }catch{/* A failed passive read must not stop saves or claim new data. */}
  finally{if(uDBFreshCheck===token)uDBFreshCheck=null}
  return false;
@@ -1981,7 +2019,7 @@ function migrate(s){
 let syncChannel=null;
 if('BroadcastChannel' in window){
   syncChannel=new BroadcastChannel('umoora_v2_cloud_records_notice');
-  syncChannel.onmessage=e=>{if(uDBOwn()&&e.data?.type==='changed'&&e.data.profile===uDBProfile){uDBOther=true;uDBStatus()}};
+  syncChannel.onmessage=e=>{if(uDBOwn()&&e.data?.type==='changed'&&e.data.profile===uDBProfile){uDBLastCheck=0;uDBCheckFreshness()}};
 }
 /* ============================================================
    INDEXEDDB для скринов
@@ -3446,6 +3484,7 @@ function uStandupModal(old,dateVal='',titleVal=''){
    title:old?'Изменить выступление':'Новое выступление',
    body:'<label>Дата и время в Петербурге (МСК)</label><input type="datetime-local" name="date" value="'+esc(dateVal)+'" required>'+
      '<label>Название / место</label><input name="title" maxlength="160" value="'+esc(titleVal)+'" placeholder="Например: Опен-мик в Stand-Up Club" required>'+
+     '<label>Участие</label><select name="attendance"><option value="yes">Подтверждено</option><option value="maybe" '+(old?.tentative?'selected':'')+'>Возможно</option></select>'+
      urlInput("eventUrl","Страница события")+urlInput("signupUrl","Ссылка на регистрацию")+
      '<p class="muted small">Только публичные HTTPS-ссылки. Не вставляй персональные приглашения, ссылки с паролями или токенами. Пустое поле удаляет обычную сохранённую ссылку.</p>',
    submitText:old?'Сохранить':'Добавить в календарь',
@@ -3458,6 +3497,7 @@ function uStandupModal(old,dateVal='',titleVal=''){
      if(!e||!r){toast('Нужна публичная HTTPS-ссылка без токенов, секретов и локальных адресов','err');return false}
      const row=old||{id:'evt_'+(crypto.randomUUID?.()||Date.now()),amount:0,type:'standup'};
      // Preserve second/millisecond precision and raw date if the displayed minute did not change.
+     row.tentative=d.attendance==='maybe';
      row.date=old&&uEventDateLocal(old.date)===d.date?old.date:evtDate.toISOString();
      if(!old||title!==String(titleVal))row.name="🎤 "+title;
      for(const [key,result] of [["eventUrl",e],["signupUrl",r]])if(!result.preserve){if(result.value)row[key]=result.value;else delete row[key]}
@@ -4317,6 +4357,17 @@ function mountDesk(){
  (title?'<div class="vlabel">'+title+'</div>':'')+items.map(([id,icon,label])=>
  `<button class="tab g-${id} ${id==='today'?'active':''}" title="${label}" aria-label="${label}" data-tab="${id}" ${id==='today'?'aria-current="page"':''}>${ico(icon,19)}${label}<span id="cnt-${id}"></span></button>`).join('')).join('')}</nav>
  <div class="vprofile"><button type="button" id="cloudAccount" aria-label="Профиль и хранилище" onclick="uGo('storage')"><span class="avatar">${ico('UserRound')}</span><span class="who"><b id="vname">Аккаунт</b><small>${isDemo?'Демо-режим':'Личный профиль'}</small></span>${ico('Settings')}</button></div>`;
+ for(const label of $$('.vlabel')){
+  if(label.textContent!=='Инструменты')continue;
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='vlabel';
+  toggle.style.cssText='background:none;border:none;cursor:pointer';toggle.textContent='Инструменты ▾';
+  label.replaceWith(toggle);toggle.setAttribute('aria-expanded','true');
+  toggle.onclick=()=>{
+   const show=toggle.getAttribute('aria-expanded')!=='true';
+   toggle.setAttribute('aria-expanded',String(show));toggle.textContent='Инструменты '+(show?'▾':'▸');
+   for(let item=toggle.nextElementSibling;item?.matches('.tab');item=item.nextElementSibling)item.style.display=show?'':'none';
+  };
+ }
  $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)uGo(b.dataset.tab)});
  const head=$('.topbar');
  head.innerHTML=`<div class="vheader">
@@ -4426,7 +4477,7 @@ function rowMenu(id){
 }
 function boardTasks(){
  let tasks=uSort(uTasks()).filter(t=>!view.group||viewGroup(t)===view.group);
- tasks=tasks.filter(t=>view.day?t.due===view.day:view.filter==='active'?t.status!=='done':view.filter==='today'?t.status!=='done'&&t.due===uToday():view.filter==='all'||t.status===view.filter);
+ tasks=tasks.filter(t=>view.day?t.due===view.day:view.filter==='active'?t.status!=='done':view.filter==='today'?t.status!=='done'&&t.due===uToday():view.filter==='blocked'?t.status!=='done'&&Planner.blocked(t,uTasks()):view.filter==='stale'?t.status!=='done'&&Planner.stale(t):view.filter==='all'||t.status===view.filter);
  if(view.sort==='priority')tasks.sort((a,b)=>['urgent','normal','low'].indexOf(a.priority)-['urgent','normal','low'].indexOf(b.priority));
  if(view.sort==='recent')tasks.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  return tasks;
@@ -4439,7 +4490,7 @@ function setList(mode,scroll=false){
 function redrawBoard(scroll=false){
  const el=$('#vboard');if(!el)return;
  const tasks=boardTasks();
- const filters=[['active','Активные'],['today','Сегодня'],['waiting','Ожидание'],['done','Готово'],['all','Все']];
+ const filters=[['active','Активные'],['today','Сегодня'],['waiting','Ожидание'],['done','Готово'],['blocked','Зависимости'],['stale','Зависли'],['all','Все']];
  const tags=[];
  if(view.day)tags.push(new Date(view.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}));
  if(view.group)tags.push(view.group==='backlog'?'Улучшения':view.group==='rocket'?'Rocket League':view.group==='army'?'Армия':uMod(view.group).name);
@@ -4449,7 +4500,7 @@ function redrawBoard(scroll=false){
  $('#vtabs').innerHTML=filters.map(([k,l])=>`<button aria-pressed="${!view.day&&view.filter===k}" onclick="setList('${k}')">${l}</button>`).join('');
  $('#vchips').innerHTML=tags.length?`<button onclick="resetList()">${esc(tags.join(' · '))} ${ico('X',15)}</button>`:'';
  $('#vrows').innerHTML=showsForDay()+(tasks.length?tasks.map(t=>vRow(t)).join(''):`<div class="vempty">${ico('Inbox',30)}<b>${uTasks().length?'Здесь пока нет задач':'Твой список пока пуст'}</b>${uTasks().length?'<button onclick="resetList();setList(\'all\')">Показать все задачи</button>':'Запиши первое дело в строке выше.'}</div>`);
- $('#vmonth').innerHTML=miniCal();drawCalendar();
+ $('#vmonth').innerHTML=miniCal();if(document.body.dataset.place==='calendar')drawCalendar();
  if(scroll&&$('#panel-today').classList.contains('active')&&matchMedia('(max-width: 880px)').matches)el.scrollIntoView({block:'start'});
 }
 function listTools(){
@@ -4464,7 +4515,7 @@ function applyList(e){
 function changeMonth(n){
  if(!n)view.month=uToday().slice(0,7);
  else{const d=new Date(view.month+'-01T12:00'); d.setMonth(d.getMonth()+n);view.month=ymd(d).slice(0,7)}
- $('#vmonth').innerHTML=miniCal();drawCalendar();
+ $('#vmonth').innerHTML=miniCal();if(document.body.dataset.place==='calendar')drawCalendar();
 }
 function pickDay(day){
  view.day=view.day===day?'':day;if(view.day)view.month=day.slice(0,7);view.group='';view.filter='active';redrawBoard(true);
@@ -4476,7 +4527,7 @@ function drawCalendar(){
  <div class="calfoot"><button onclick="view.day='';pickDay(uToday())">Сегодня</button><button onclick="view.day='';redrawBoard()">Все сроки</button></div></section>
  <section class="vbox calfacts"><div class="vsection"><h2>${esc(label)} <small>· ${rows.length}</small></h2>
  <button class="btn ghost sm" onclick="newTask()">${ico('Plus',15)} Задача</button></div>
- ${showsForDay()}${rows.length?rows.map(t=>vRow(t,uIsRocket(t))).join(''):'<div class="vempty">На эту дату задач пока нет.</div>'}</section>${uRocketScheduleHTML(selected||uToday())}`;
+ ${Planner.agenda(selected)}${showsForDay()}${rows.length?rows.map(t=>vRow(t,uIsRocket(t))).join(''):'<div class="vempty">На эту дату задач пока нет.</div>'}</section>${uRocketScheduleHTML(selected||uToday())}`;
 }
 function miniCal(){
  const start=new Date(view.month+'-01T12:00:00'),d=new Date(start),title=start.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','');
@@ -4509,8 +4560,9 @@ function quickAdd(e){
 function drawDesk(sorted,active,focus,done){
  const prev=$('#vboard form'),draft=prev?.elements.title.value||'',group=prev?.elements.group.value||'auto';
  $('#panel-today').innerHTML=`<div class="vgrid">
- ${spotlight(focus,active,done)}
+ ${Planner.hero(focus,active,done)}
  ${stats(sorted)}
+ ${Planner.home(active)}
  <section class="vbox" id="vboard">
  <div class="vsection"><h2>Мои задачи <span id="taskCount"></span></h2>${hBtn('SlidersHorizontal','listTools()','Фильтры и сортировка')}</div>
  <div id="vtabs" aria-label="Список задач"></div><div id="vchips"></div>
@@ -4689,7 +4741,7 @@ function assistantBox(id){
  uSelected=id;uAssistMode=id?'task':'summary';
  const t=uTasks().find(x=>x.id===id)||uFocus(uTasks())||uSort(uTasks())[0];
  showOverlay('Джарвис',`<div id="u-assist">
- <select aria-label="Тип запроса" id="u-brief-mode" onchange="fillBrief()">
+ <button class="btn ghost" onclick="Planner.inbox()">Разобрать здесь и подтвердить запись в облако</button><select aria-label="Тип запроса" id="u-brief-mode" onchange="fillBrief()">
  ${uOpts({summary:'План по открытым задачам',task:'Разбор одной задачи',inbox:'Разобрать входящие'},uAssistMode)}</select>
  <select id="taskPick" aria-label="Выбрать задачу" onchange="uSelected=this.value;$('#stepOpt').checked=false;fillBrief()">
  ${uSort(uTasks()).map(x=>`<option value="${x.id}" ${x.id===t?.id?'selected':''}>${esc(uTaskDisplay(x))}</option>`).join('')}</select>
@@ -4758,18 +4810,20 @@ $('#csvBtn').addEventListener('click', ()=>{
   toast('CSV экспортирован');
 });
 
-function renderAll(){
-  renderOverview();
-  renderDebts();
-  renderCalendar();
-  renderIncome();
-  renderStandup();
-  renderScreens();
-  renderNotes();
-  uRenderControl();
-  uRenderDB();
-  uRenderDocs();
+function renderPage(tab){
+ const render={finance:renderOverview,debts:renderDebts,calendar:renderCalendar,income:renderIncome,standup:renderStandup,screens:renderScreens,notes:renderNotes};
+ if(Object.hasOwn(render,tab))render[tab]();
+ if(tab==='calendar')drawCalendar();
+ Planner.section(tab);
 }
+function renderAll(){
+ uRenderControl();
+ const tab=$('.tab.active')?.dataset.tab||'today';
+ if(tab==='storage')uRenderDB();
+ if(tab==='docs')uRenderDocs();
+ renderPage(tab);
+}
+Planner.start();
 uDBInit();
 </script>
 </body>
